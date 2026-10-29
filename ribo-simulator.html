@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>リボ払いシミュレーター</title>
+<style>
+  :root{
+    --blue:#2563eb; --blue-dark:#1e40af; --blue-light:#dbeafe; --bg:#f1f5f9;
+    --card:#ffffff; --text:#0f172a; --sub:#64748b; --line:#e2e8f0; --danger:#dc2626;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;
+    background:var(--bg);color:var(--text);line-height:1.6;padding:20px 16px 40px;
+  }
+  .wrap{max-width:720px;margin:0 auto}
+  h1{font-size:1.5rem;text-align:center;margin-bottom:4px}
+  .lead{text-align:center;color:var(--sub);font-size:.9rem;margin-bottom:20px}
+  .card{background:var(--card);border-radius:20px;padding:20px;margin-bottom:16px;
+        box-shadow:0 2px 12px rgba(15,23,42,.06)}
+  .slider-block+.slider-block{margin-top:26px;padding-top:22px;border-top:1px solid var(--line)}
+  .slider-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px;margin-bottom:10px}
+  .slider-label{font-size:.95rem;font-weight:600;color:var(--sub)}
+  .slider-value{font-size:2rem;font-weight:800;color:var(--blue);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .range-note{display:flex;justify-content:space-between;font-size:.75rem;color:var(--sub);margin-top:6px}
+
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:12px;border-radius:999px;outline:none;
+    background:linear-gradient(to right,var(--blue) 0%,var(--blue) var(--p,50%),var(--line) var(--p,50%),var(--line) 100%);
+    touch-action:pan-y;cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:32px;height:32px;border-radius:50%;
+    background:#fff;border:4px solid var(--blue);box-shadow:0 2px 8px rgba(37,99,235,.35);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:24px;height:24px;border-radius:50%;background:#fff;border:4px solid var(--blue);
+    box-shadow:0 2px 8px rgba(37,99,235,.35);
+  }
+  input[type=range]:focus-visible{outline:3px solid var(--blue-light);outline-offset:4px}
+
+  .results{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+  .result{background:var(--card);border-radius:20px;padding:18px 12px;text-align:center;
+          box-shadow:0 2px 12px rgba(15,23,42,.06)}
+  .result .t{font-size:.8rem;color:var(--sub);font-weight:600;margin-bottom:6px}
+  .result .v{font-size:1.6rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2;word-break:keep-all}
+  .result .v small{font-size:.9rem;font-weight:700;margin-left:2px}
+  .result .s{font-size:.72rem;color:var(--sub);margin-top:4px;min-height:1.1em}
+  .result.main{background:linear-gradient(135deg,var(--blue),var(--blue-dark));color:#fff}
+  .result.main .t,.result.main .s{color:rgba(255,255,255,.8)}
+  .result.fee .v{color:var(--blue)}
+
+  .warn{display:none;background:#fef2f2;border:1px solid #fecaca;color:var(--danger);
+        border-radius:16px;padding:16px;text-align:center;font-weight:700;margin-bottom:16px}
+  .warn small{display:block;font-weight:400;font-size:.8rem;margin-top:4px}
+  .ng .warn{display:block}
+  .ng .results{display:none}
+  .ng .table-card{display:none}
+
+  h2{font-size:1.05rem;margin-bottom:12px}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.9rem;min-width:420px}
+  th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{font-size:.75rem;color:var(--sub);font-weight:600;background:#f8fafc}
+  th:first-child,td:first-child{text-align:center}
+  td.int{color:var(--danger)}
+  td.pri{color:var(--blue);font-weight:600}
+  tr:last-child td{border-bottom:none}
+  .more{font-size:.78rem;color:var(--sub);margin-top:10px;text-align:center}
+
+  .note{font-size:.72rem;color:var(--sub);text-align:center;margin-top:8px}
+
+  @media(max-width:520px){
+    .results{grid-template-columns:1fr}
+    .result{padding:16px}
+    .result .v{font-size:1.9rem}
+    .slider-value{font-size:1.8rem}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>リボ払いシミュレーター</h1>
+  <p class="lead">スライダーを動かすだけで、完済までの目安がわかります</p>
+
+  <div class="card">
+    <div class="slider-block">
+      <div class="slider-head">
+        <span class="slider-label">現在のリボ残高</span>
+        <span class="slider-value" id="vBal"></span>
+      </div>
+      <input type="range" id="bal" min="10000" max="1000000" step="10000" value="200000">
+      <div class="range-note"><span>1万円</span><span>100万円</span></div>
+    </div>
+
+    <div class="slider-block">
+      <div class="slider-head">
+        <span class="slider-label">毎月の支払額</span>
+        <span class="slider-value" id="vPay"></span>
+      </div>
+      <input type="range" id="pay" min="5000" max="100000" step="1000" value="15000">
+      <div class="range-note"><span>5,000円</span><span>10万円</span></div>
+    </div>
+
+    <div class="slider-block">
+      <div class="slider-head">
+        <span class="slider-label">実質年率</span>
+        <span class="slider-value" id="vRate"></span>
+      </div>
+      <input type="range" id="rate" min="10" max="20" step="0.1" value="18">
+      <div class="range-note"><span>10.0%</span><span>20.0%</span></div>
+    </div>
+  </div>
+
+  <div id="area">
+    <div class="warn">
+      この支払額では完済できません
+      <small id="warnDetail"></small>
+    </div>
+
+    <div class="results">
+      <div class="result main">
+        <div class="t">完済まで</div>
+        <div class="v" id="rMonths"></div>
+        <div class="s" id="rYears"></div>
+      </div>
+      <div class="result fee">
+        <div class="t">手数料合計</div>
+        <div class="v" id="rFee"></div>
+        <div class="s">利息の合計</div>
+      </div>
+      <div class="result">
+        <div class="t">支払総額</div>
+        <div class="v" id="rTotal"></div>
+        <div class="s">元金＋手数料</div>
+      </div>
+    </div>
+
+    <div class="card table-card">
+      <h2>最初の数ヶ月の返済内訳</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>月</th><th>支払額</th><th>利息</th><th>元金減少額</th><th>残高</th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <p class="more" id="more"></p>
+    </div>
+  </div>
+
+  <p class="note">※ 実際のカード会社の締日・支払日・計算方法（日割り計算など）とは異なる簡易試算です。利息は毎月「月初残高 × 実質年率 ÷ 12」（円未満切り捨て）で計算しています。</p>
+</div>
+
+<script>
+(function(){
+  var $ = function(id){return document.getElementById(id)};
+  var bal=$("bal"), pay=$("pay"), rate=$("rate");
+  var yen = function(n){return Math.round(n).toLocaleString("ja-JP")};
+  var SHOW_ROWS = 6;
+
+  function fillTrack(el){
+    var p = (el.value - el.min) / (el.max - el.min) * 100;
+    el.style.setProperty("--p", p + "%");
+  }
+
+  function simulate(B, P, r){
+    var firstInterest = Math.floor(B * r / 12);
+    if (P <= firstInterest) return {ok:false, firstInterest:firstInterest};
+    var rows=[], b=B, totalInt=0, totalPaid=0, m=0;
+    while (b > 0 && m < 1200){
+      m++;
+      var interest = Math.floor(b * r / 12);
+      var due = b + interest;
+      var paid = Math.min(P, due);
+      var principal = paid - interest;
+      b -= principal;
+      totalInt += interest;
+      totalPaid += paid;
+      if (m <= SHOW_ROWS) rows.push({m:m, paid:paid, interest:interest, principal:principal, bal:b});
+    }
+    if (b > 0) return {ok:false, firstInterest:firstInterest};
+    return {ok:true, months:m, fee:totalInt, total:totalPaid, rows:rows};
+  }
+
+  function render(){
+    var B=+bal.value, P=+pay.value, r=+rate.value/100;
+
+    $("vBal").textContent = yen(B) + "円";
+    $("vPay").textContent = yen(P) + "円";
+    $("vRate").textContent = (+rate.value).toFixed(1) + "%";
+    [bal,pay,rate].forEach(fillTrack);
+
+    var res = simulate(B,P,r);
+    var area = $("area");
+
+    if (!res.ok){
+      area.classList.add("ng");
+      $("warnDetail").textContent =
+        "初月の利息は約" + yen(res.firstInterest) + "円です。支払額を" +
+        yen(res.firstInterest + 1) + "円以上に上げるか、残高・年率を下げてください。";
+      return;
+    }
+    area.classList.remove("ng");
+
+    $("rMonths").innerHTML = res.months + "<small>ヶ月</small>";
+    var y = Math.floor(res.months/12), mo = res.months % 12;
+    $("rYears").textContent = y > 0 ? "（約" + y + "年" + (mo ? mo + "ヶ月" : "") + "）" : "";
+    $("rFee").innerHTML = yen(res.fee) + "<small>円</small>";
+    $("rTotal").innerHTML = yen(res.total) + "<small>円</small>";
+
+    var html = "";
+    res.rows.forEach(function(x){
+      html += "<tr><td>" + x.m + "ヶ月目</td><td>" + yen(x.paid) + "円</td>" +
+              "<td class='int'>" + yen(x.interest) + "円</td>" +
+              "<td class='pri'>" + yen(x.principal) + "円</td>" +
+              "<td>" + yen(x.bal) + "円</td></tr>";
+    });
+    $("tbody").innerHTML = html;
+    $("more").textContent = res.months > SHOW_ROWS
+      ? "※ 最初の" + SHOW_ROWS + "ヶ月分を表示（全" + res.months + "ヶ月）"
+      : "";
+  }
+
+  ["input","change"].forEach(function(ev){
+    [bal,pay,rate].forEach(function(el){ el.addEventListener(ev, render); });
+  });
+  render();
+})();
+</script>
+</body>
+</html>
