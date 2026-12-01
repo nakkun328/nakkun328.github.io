@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>論理表現 期末クイズ｜Scramble・VOCABULARY</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#fff; --ink:#1c2230; --sub:#5d6677; --line:#dde1e8;
+  --accent:#2f5bd3; --accent-soft:#e8eefc; --ok:#1f8a4c; --ok-soft:#e3f4ea; --ng:#c93a3a; --ng-soft:#fbe7e7;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#14171d; --card:#1d222b; --ink:#e8ebf1; --sub:#9aa3b3; --line:#323946;
+    --accent:#7d9cf0; --accent-soft:#25304a; --ok:#5cc78a; --ok-soft:#1d3428; --ng:#ef7a7a; --ng-soft:#3a2224;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.6}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.35rem;margin:4px 0 2px}
+.lead{color:var(--sub);font-size:.9rem;margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+.card h2{font-size:.95rem;margin:0 0 10px;color:var(--sub);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+label.chk{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:.92rem}
+label.chk:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+label.chk small{color:var(--sub);display:block;font-size:.78rem}
+.group-title{font-weight:700;font-size:.88rem;margin:12px 0 6px;display:flex;justify-content:space-between;align-items:center}
+.group-title:first-of-type{margin-top:0}
+.linkbtn{background:none;border:none;color:var(--accent);cursor:pointer;font-size:.8rem;padding:0}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg label{flex:1;text-align:center;padding:10px 6px;cursor:pointer;font-size:.92rem;border-right:1px solid var(--line)}
+.seg label:last-child{border-right:none}
+.seg input{display:none}
+.seg label:has(input:checked){background:var(--accent);color:#fff;font-weight:600}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row>div{flex:1;min-width:200px}
+.row .lbl{font-size:.82rem;color:var(--sub);margin-bottom:4px}
+.btn{display:inline-block;border:none;border-radius:10px;padding:12px 18px;font-size:1rem;font-weight:600;cursor:pointer;background:var(--accent);color:#fff}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.45;cursor:default}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.actions .btn{flex:1}
+.count{color:var(--sub);font-size:.85rem;margin-top:8px;text-align:center}
+/* quiz */
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:.88rem;color:var(--sub)}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:16px}
+.bar>i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+.tag{display:inline-block;font-size:.75rem;padding:2px 8px;border-radius:20px;background:var(--accent-soft);color:var(--accent);margin-bottom:8px}
+.q{font-size:1.18rem;font-weight:500;margin:4px 0 6px;word-break:break-word}
+.q .blank{display:inline-block;min-width:4.5em;border-bottom:2px solid var(--accent);text-align:center;color:var(--accent);margin:0 2px}
+.hint{color:var(--sub);font-size:.9rem;margin-bottom:14px}
+.choices{display:grid;gap:8px}
+.choice{text-align:left;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:1rem;cursor:pointer;display:flex;gap:10px;align-items:center}
+.choice:hover:not(:disabled){border-color:var(--accent)}
+.choice .k{flex:none;width:22px;height:22px;border-radius:6px;background:var(--line);font-size:.75rem;display:grid;place-items:center;color:var(--sub)}
+.choice.ok{border-color:var(--ok);background:var(--ok-soft)}
+.choice.ng{border-color:var(--ng);background:var(--ng-soft)}
+.choice:disabled{cursor:default}
+input.ans{width:100%;font-size:1.1rem;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input.ans:focus{outline:2px solid var(--accent);border-color:transparent}
+input.ans.ok{border-color:var(--ok);background:var(--ok-soft)}
+input.ans.ng{border-color:var(--ng);background:var(--ng-soft)}
+.typerow{display:flex;gap:8px;margin-top:10px}
+.typerow .btn{flex:1}
+.fb{margin-top:14px;padding:12px 14px;border-radius:10px;display:none}
+.fb.show{display:block}
+.fb.ok{background:var(--ok-soft)}
+.fb.ng{background:var(--ng-soft)}
+.fb .h{font-weight:700}
+.fb.ok .h{color:var(--ok)} .fb.ng .h{color:var(--ng)}
+.fb .full{margin-top:4px}
+.fb .full b{color:var(--accent)}
+.fb .note{font-size:.85rem;color:var(--sub);margin-top:4px}
+.opts-hint{font-size:.88rem;color:var(--sub);margin-top:8px;display:none}
+.opts-hint.show{display:block}
+.score{font-size:2.6rem;font-weight:700;text-align:center;margin:4px 0}
+.score small{font-size:1rem;color:var(--sub);font-weight:500}
+.wrong-list{list-style:none;padding:0;margin:0}
+.wrong-list li{padding:10px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.wrong-list li:last-child{border-bottom:none}
+.wrong-list .no{color:var(--sub);font-size:.8rem}
+.wrong-list .your{color:var(--ng);font-size:.85rem}
+.wrong-list b{color:var(--accent)}
+.hidden{display:none}
+.kbd{font-size:.75rem;color:var(--sub);text-align:center;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ===== 設定画面 ===== -->
+<section id="setup">
+  <h1>論理表現 期末クイズ</h1>
+  <p class="lead">Scramble No.158–239・1046–1131 ／ be Smart VOCABULARY L15–L19</p>
+
+  <div class="card">
+    <h2>出題範囲</h2>
+    <div id="ranges"></div>
+  </div>
+
+  <div class="card">
+    <h2>解き方</h2>
+    <div class="row">
+      <div>
+        <div class="lbl">解答形式</div>
+        <div class="seg">
+          <label><input type="radio" name="mode" value="choice" checked>選択式</label>
+          <label><input type="radio" name="mode" value="type">記述式</label>
+        </div>
+      </div>
+      <div>
+        <div class="lbl">単語の向き（選択式のとき）</div>
+        <div class="seg">
+          <label><input type="radio" name="dir" value="ej" checked>英→日</label>
+          <label><input type="radio" name="dir" value="je">日→英</label>
+        </div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div>
+        <div class="lbl">出題数</div>
+        <div class="seg">
+          <label><input type="radio" name="num" value="10">10</label>
+          <label><input type="radio" name="num" value="20" checked>20</label>
+          <label><input type="radio" name="num" value="50">50</label>
+          <label><input type="radio" name="num" value="all">全部</label>
+        </div>
+      </div>
+      <div>
+        <div class="lbl">順番</div>
+        <div class="seg">
+          <label><input type="radio" name="order" value="rand" checked>ランダム</label>
+          <label><input type="radio" name="order" value="seq">番号順</label>
+        </div>
+      </div>
+    </div>
+    <p class="lead" style="margin:10px 0 0;font-size:.8rem">記述式では単語は「日本語→英語」で出ます。冠詞（a / an / the）と大文字小文字は採点で無視します。</p>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="startBtn">スタート</button>
+    <button class="btn ghost" id="weakBtn">✕だけ復習</button>
+  </div>
+  <div class="count" id="countInfo"></div>
+</section>
+
+<!-- ===== クイズ画面 ===== -->
+<section id="quiz" class="hidden">
+  <div class="top"><span id="qpos"></span><span><span id="qscore"></span>　<button class="linkbtn" id="quitBtn">やめる</button></span></div>
+  <div class="bar"><i id="qbar"></i></div>
+  <div class="card">
+    <span class="tag" id="qtag"></span>
+    <div class="q" id="qtext"></div>
+    <div class="hint" id="qhint"></div>
+    <div id="qbody"></div>
+    <div class="fb" id="fb"></div>
+    <button class="btn wide hidden" id="nextBtn" style="margin-top:12px">次へ（Enter）</button>
+  </div>
+  <div class="kbd" id="kbd"></div>
+</section>
+
+<!-- ===== 結果画面 ===== -->
+<section id="result" class="hidden">
+  <div class="card">
+    <div class="score" id="rscore"></div>
+    <div class="count" id="rmsg"></div>
+  </div>
+  <div class="actions" style="margin-bottom:14px">
+    <button class="btn" id="retryWrongBtn">間違えた問題をもう一度</button>
+    <button class="btn ghost" id="homeBtn">設定に戻る</button>
+  </div>
+  <div class="card" id="rwrongCard">
+    <h2>間違えた問題</h2>
+    <ul class="wrong-list" id="rwrong"></ul>
+  </div>
+</section>
+
+</div>
+
+<script>
+/* ================= データ ================= */
+// 文法：［A / B］が選択肢、_______ は空所（opts で選択肢を指定）
+const GRAMMAR = {
+ g1:{name:"仮定法",range:"No.158–183",items:[
+  [158,"If I ［were / am］ in your position, I would talk to the coach.","were"],
+  [159,"If I had a free afternoon, I ［could / can］ visit the museum.","could"],
+  [160,"It's time we ［went / will go］ home.","went"],
+  [161,"If we ［arrived / had arrived］ earlier, we could have seen the opening.","had arrived"],
+  [162,"If I had checked the map, I ［would find / would have found］ the café.","would have found"],
+  [163,"If I ［took / had taken］ that course last year, I could use this software now.","had taken"],
+  [164,"If you ［should / would］ need extra paper, ask me.〔万一〕","should"],
+  [165,"If you ［were to / had］ start a new club, what would it be?","were to"],
+  [166,"She wishes she ［can / could］ play the guitar.","could"],
+  [167,"I wish he ［would / will］ turn the music down.","would"],
+  [168,"I ［wish / hope］ I had brought an umbrella.〔持ってくればよかった〕","wish"],
+  [169,"［If only / If ever］ I knew how to fix this!〔～さえ分かればなあ〕","If only"],
+  [170,"I'd rather you ［didn't / won't］ tell anyone yet.","didn't"],
+  [171,"If it were not ［for / with］ Wi-Fi, studying here would be harder.","for"],
+  [172,"If it ［were not / had not been］ for your note, I'd have forgotten.〔過去の仮定〕","had not been"],
+  [173,"［Without / For］ your advice, I would have made a mistake.〔助言がなければ〕","Without"],
+  [174,"［With / But for］ a little more practice, we could have won.〔もう少し練習していたら〕","With"],
+  [175,"She acts as if she ［owns / owned］ the place, but she doesn't.","owned"],
+  [176,"Look at the clouds. It looks as if it ［is / were］ going to rain.〔現実にありそう〕","is"],
+  [177,"If I were you, I'd wait. ＝ _______ I you, I'd wait.","Were",["Were","Had","Should","Did"]],
+  [178,"If I had known, I would have called. ＝ _______ I known, I would have called.","Had",["Had","Were","Should","Did"]],
+  [179,"Were it not _______ the lights, we couldn't see the stage.","for",["for","with","without","but"]],
+  [180,"If you should get lost, call me. ＝ _______ you get lost, call me.","Should",["Should","Were","Had","Could"]],
+  [181,"A careful driver ［would / had］ never do that.〔慎重な運転手なら〕","would"],
+  [182,"I set an alarm. Otherwise, I ［would oversleep / would have overslept］.","would have overslept"],
+  [183,"_______ hear Maya speak Italian, you'd think she grew up in Rome.〔聞けば〕","To",["To","If","As","For"]],
+ ]},
+ g2:{name:"比較：原級",range:"No.184–201",items:[
+  [184,"My bike is as fast as ［him / his］.","his"],
+  [185,"The climate here isn't so dry as ［it / that］ of the capital.","that"],
+  [186,"The new hall is ［twice as wide as / as twice wide as］ the old one.","twice as wide as"],
+  [187,"We planted twice ［as many / as much］ trees as last year.","as many"],
+  [188,"This screen is about three times the ［size / large］ of mine.","size"],
+  [189,"Please reply as soon as p_______.〔できるだけ早く〕","possible",["possible","possibly","probable","proper"]],
+  [190,"During the exam, I wrote as neatly as I ［can / could］.","could"],
+  [191,"It was not so ［much / many］ a lesson as a conversation.","much"],
+  [192,"He was too nervous to so ［many / much］ as say his name.","much"],
+  [193,"She took my seat without so much as ［asking / ask］.","asking"],
+  [194,"My sister as well as my cousins ［is / are］ coming tonight.","is"],
+  [195,"After the repair, this camera is as ［well / good］ as new.〔新品同然〕","good"],
+  [196,"We visited four towns in as ［many / much］ days.〔４日で４つの町〕","many"],
+  [197,"As ［many / much］ as 60 students entered the contest.〔60人も〕","many"],
+  [198,"The first runners arrived as ［early / recently］ as 5 a.m.〔早くも〕","early"],
+  [199,"This gym was built as ［early / recently］ as last year.〔つい昨年〕","recently"],
+  [200,"Aya is as patient a tutor as ［any / no］ I've ever met.〔誰にも劣らず〕","any"],
+  [201,"He is as fine a pianist as ［never / ever］ lived.〔これまでに例を見ないほど〕","ever"],
+ ]},
+ g3:{name:"比較：比較級",range:"No.202–220",items:[
+  [202,"This route is ［much shorter / much short］ than the other one.","much shorter"],
+  [203,"Cycling is ［very / far］ more practical here than driving.","far"],
+  [204,"［Many more / More many］ people joined this year than last year.","Many more"],
+  [205,"The ［later / latter］ half of the show was funnier than the first half.","latter"],
+  [206,"It's not as windy today as yesterday. ＝ It's _______ windy today than yesterday.","less",["less","more","much","few"]],
+  [207,"The speech was ［funnier / more funny］ than serious.〔まじめというより面白い〕","more funny"],
+  [208,"I can't walk a mile, much ［more / less］ run a marathon.","less"],
+  [209,"You should know better than ［to share / share］ your password.","to share"],
+  [210,"Your pronunciation is getting ［better and better / better and best］.","better and better"],
+  [211,"The repairs are more or ［less / fewer］ complete.〔ほぼ完了〕","less"],
+  [212,"Sooner or _______, they'll find out what happened.〔いずれ〕","later",["later","latter","late","sooner"]],
+  [213,"This ticket is no _______ valid.〔もはや有効ではない〕","longer",["longer","more","less","further"]],
+  [214,"_______ more you read, the faster you read.〔読めば読むほど〕","The",["The","A","As","So"]],
+  [215,"I liked the story all the better ［for / to］ its simple ending.〔その結末のおかげで〕","for"],
+  [216,"He was ［none / no one］ the happier for winning.〔勝っても少しも幸せではなかった〕","none"],
+  [217,"I chose ［the smaller / the more small］ of the two bags.","the smaller"],
+  [218,"This design is superior ［to / than］ mine.","to"],
+  [219,"This plastic is inferior ［than / to］ steel in strength.","to"],
+  [220,"I prefer cooking at home ［than / to］ eating out.","to"],
+ ]},
+ g4:{name:"比較：no more than・最上級",range:"No.221–239",items:[
+  [221,"Neither Leo nor I can skate. I can ［no more / no less］ skate than Leo can.","no more"],
+  [222,"A map is not a weapon ［any / no］ more than a photo is.","any"],
+  [223,"Ken is no ［less / more］ careful than Aya.〔ケンもアヤに劣らず慎重〕","less"],
+  [224,"It was no ［less / more］ than a guess.〔単なる推測にすぎなかった〕","more"],
+  [225,"We got no ［more / less］ than 500 replies.〔500件も〕","less"],
+  [226,"You may borrow at most six books. ＝ You may borrow not _______ than six books.","more",["more","less","fewer","much"]],
+  [227,"［In / Of］ all the runners, Emi was the fastest.","Of"],
+  [228,"This is one of the oldest ［building / buildings］ in town.","buildings"],
+  [229,"This is ［by far / very］ the best seat in the hall.","by far"],
+  [230,"That's the best play I've ［ever / never］ seen.","ever"],
+  [231,"This is the third ［highest / higher］ peak in the area.","highest"],
+  [232,"Let's _______ the most of the time we have.〔最大限に活用する〕","make",["make","take","do","get"]],
+  [233,"To the _______ of my knowledge, the station is still open.〔私の知る限り〕","best",["best","most","better","least"]],
+  [234,"At _______ ten people are needed.〔少なくとも〕","least",["least","most","last","best"]],
+  [235,"Yuki runs faster than any other ［student / students］ in his class.","student"],
+  [236,"No other club has as ［many / much］ members as ours.","many"],
+  [237,"No other runner finished ［earlier / earliest］ than Hana.","earlier"],
+  [238,"Nothing is ［so / more］ useful as a good dictionary.","so"],
+  [239,"Nothing is more beautiful _______ the night sky here.","than",["than","as","that","so"]],
+ ]},
+};
+
+// 熟語：[番号, 英語（_______が空所）, 日本語, 答え（/で別解）]
+const IDIOMS = {
+ i1:{name:"熟語①",range:"No.1046–1067",items:[
+  [1046,"take _______ in the relay","リレーに参加する","part"],
+  [1047,"get on my _______","私をいらいらさせる","nerves"],
+  [1048,"go out of your _______ to help","わざわざ手を貸す","way"],
+  [1049,"take the _______ to write to me","わざわざ私に手紙を書く","trouble"],
+  [1050,"take _______ in your work","自分の仕事を誇りに思う","pride"],
+  [1051,"catch _______ of a deer","鹿を見かける","sight"],
+  [1052,"lose _______ of the coast","海岸を見失う","sight"],
+  [1053,"_______ use of this room","この部屋を利用する","make"],
+  [1054,"take _______ of the free lesson","無料レッスンを活用する","advantage"],
+  [1055,"put the money to good _______","そのお金を有効に使う","use"],
+  [1056,"find _______ with my plan","私の計画のあら探しをする","fault"],
+  [1057,"take _______ of the rope","ロープをつかむ","hold"],
+  [1058,"lose your _______","かっとなる","temper"],
+  [1059,"give _______ to new problems","新たな問題を引き起こす","rise"],
+  [1060,"give _______ to twins","双子を出産する","birth"],
+  [1061,"give _______ to pressure","圧力に屈する","way"],
+  [1062,"take the _______ of paper tickets","紙の切符に取って代わる","place"],
+  [1063,"keep an _______ on the soup","スープを見ておく","eye"],
+  [1064,"come to an _______","終わる","end"],
+  [1065,"come of _______","成人する","age"],
+  [1066,"have no _______ what to do","どうしたらよいか全く分からない","idea"],
+  [1067,"have an effect _______ sleep","睡眠に影響を与える","on"],
+ ]},
+ i2:{name:"熟語②",range:"No.1068–1089",items:[
+  [1068,"take great _______ in cooking","料理を大いに楽しむ","delight"],
+  [1069,"_______ you good","あなたのためになる","do"],
+  [1070,"do more _______ than good","利益よりも害をもたらす","harm"],
+  [1071,"do me a _______","私の頼みを聞く","favor/favour"],
+  [1072,"ask a favor _______ a neighbor","近所の人に頼み事をする","of"],
+  [1073,"learn the lines by _______","せりふを暗記する","heart"],
+  [1074,"_______ in mind that the shop closes early","店が早く閉まると覚えておく","keep"],
+  [1075,"have a different plan in _______","別の計画を考えている","mind"],
+  [1076,"have a lot in _______","共通点が多い","common"],
+  [1077,"take the cost into a_______","費用を考慮に入れる","account"],
+  [1078,"take the delay into c_______","遅れを考慮に入れる","consideration"],
+  [1079,"be taken by _______","不意を突かれる","surprise"],
+  [1080,"make _______ of his opinion","彼の意見を重んじる","much"],
+  [1081,"_______ place in the gym","体育館で行われる","take"],
+  [1082,"take your _______","ゆっくりやる","time"],
+  [1083,"_______ time at the station","駅で時間をつぶす","kill"],
+  [1084,"make _______ to me","私には意味が分かる","sense"],
+  [1085,"take _______ of a puppy","子犬の世話をする","care"],
+  [1086,"not see _______ of an old friend","旧友にあまり会わない","much"],
+  [1087,"_______ the dishes after breakfast","朝食後に皿を洗う","do"],
+  [1088,"make a _______ at the bitter taste","苦さに顔をしかめる","face"],
+  [1089,"put _______ weight","体重が増える","on"],
+ ]},
+ i3:{name:"熟語③",range:"No.1090–1110",items:[
+  [1090,"think _______ of quitting","辞めようと思ったが思い直す","better"],
+  [1091,"make _______ of his accent","彼のなまりをからかう","fun"],
+  [1092,"be made a fool _______","笑いものにされる","of"],
+  [1093,"pull my _______","私をからかう","leg"],
+  [1094,"make up my _______ about the trip","旅行について決心する","mind"],
+  [1095,"bring the facts to _______","事実を明るみに出す","light"],
+  [1096,"get in _______ with the coach","コーチと連絡を取る","touch"],
+  [1097,"have your own _______","自分の思いどおりにする","way"],
+  [1098,"hold your t_______","口を慎む","tongue"],
+  [1099,"hold your b_______ underwater","水中で息を止める","breath"],
+  [1100,"make rapid _______ in French","フランス語が急速に上達する","progress"],
+  [1101,"make our _______ through the crowd","人混みの中を進む","way"],
+  [1102,"pay attention _______ the instructions","指示に注意を払う","to"],
+  [1103,"take _______ of the changes","変更点に注意を払う","notice"],
+  [1104,"play an active p_______ in the project","計画で積極的な役割を果たす","part"],
+  [1105,"pay a _______ to our old school","母校を訪ねる","visit"],
+  [1106,"make a _______ as a photographer","写真家として生計を立てる","living"],
+  [1107,"keep early _______ on weekdays","平日は早寝早起きする","hours"],
+  [1108,"keep your _______","約束を守る","word"],
+  [1109,"make _______ meet","収支を合わせる","ends"],
+  [1110,"have _______ with a neighbor","近所の人と口論する","words"],
+ ]},
+ i4:{name:"熟語④",range:"No.1111–1131",items:[
+  [1111,"_______ a look at this photo","この写真をちょっと見る","have/take"],
+  [1112,"get _______ of old magazines","古い雑誌を処分する","rid"],
+  [1113,"let go _______ the rope","ロープを手放す","of"],
+  [1114,"make _______ that we're astronauts","宇宙飛行士のふりをする","believe"],
+  [1115,"make _______ with an old laptop","古いノートパソコンで間に合わせる","do"],
+  [1116,"_______ it easy this weekend","今週末はゆっくり過ごす","take"],
+  [1117,"The rule still _______ good.","その規則は今も有効だ","holds"],
+  [1118,"make _______ the door is locked","ドアに鍵がかかっているか確かめる","sure"],
+  [1119,"_______ it as a musician","音楽家として成功する","make"],
+  [1120,"fall _______ of our target","目標に届かない","short"],
+  [1121,"run _______ of paper","紙が足りなくなる","short"],
+  [1122,"be _______ of time","時間が足りない","short"],
+  [1123,"be lacking _______ detail","細部に欠けている","in"],
+  [1124,"This song is familiar _______ me.","私はこの曲をよく知っている（物が主語）","to"],
+  [1125,"I'm familiar _______ this song.","私はこの曲をよく知っている（人が主語）","with"],
+  [1126,"be at _______ with numbers","数字の扱いに慣れている","home"],
+  [1127,"be well a_______ with the topic","その話題に精通している","acquainted"],
+  [1128,"be different _______ mine","私のものとは異なる","from"],
+  [1129,"be indifferent _______ politics","政治に無関心である","to"],
+  [1130,"be afraid _______ making mistakes","失敗することを恐れる","of"],
+  [1131,"be ashamed _______ what you did","自分のしたことを恥じる","of"],
+ ]},
+};
+
+// 単語：[英語, 日本語]
+const VOCAB = {
+ L15:[["be bitten by","～にかまれる"],["get involved in","～に巻き込まれる"],["be trapped in","～に閉じ込められる"],["be hospitalized","入院する"],["be upset","動揺する"],["be in a panic","慌てふためいている"],["be stolen","盗まれる"],["be rescued","救助される"],["be disturbed","じゃまされる"],["be irritated","いらいらする"],["be cheated","だまされる"],["cause damage","損害をもたらす"],["commit a crime","罪を犯す"],["do harm to","～に害を及ぼす"],["terrible","ひどい"],["tragic","悲惨な"],["a blackout","停電"],["a heavy rain","大雨"],["a heavy snow","大雪"],["a traffic accident","交通事故"],["a flood","洪水"],["a storm","嵐"],["a typhoon","台風"],["an earthquake","地震"]],
+ L16:[["contribute to","～に貢献する"],["a scientist","科学者"],["introduce","～を紹介［導入］する"],["an inventor","発明家"],["inspire","～を奮い立たせる"],["a researcher","研究者"],["invent","～を発明する"],["win the Nobel Prize","ノーベル賞を取る"],["prove","～を証明する"],["set a record","記録を立てる"],["impress","～を感動させる"],["epoch-making","画期的な"],["creative","創造的な"],["imaginative","想像力に富んだ"],["innovative","革新的な"],["talented","才能のある"],["originality","独創性"],["perspiration","努力，汗"],["a reputation","評判"],["a revolution","革命"],["an evaluation","評価"],["an inspiration","ひらめき"],["trial and error","試行錯誤"],["an aim","目標"],["a theory","理論"],["a function","機能"],["technology","科学技術"],["a chemist","化学者"]],
+ L17:[["achieve one's goal","～の目標を達成する"],["accomplish","～を達成する"],["become famous","有名になる"],["become successful","成功する"],["overcome difficulties","困難を克服する"],["win a medal","メダルを取る"],["win first place","１位になる"],["get a good grade","よい成績をとる"],["succeed","成功する"],["struggle","奮闘する"],["have ability","能力がある"],["have potential","可能性がある"],["study abroad","留学する"],["be praised","称賛される"],["lose a match","試合に負ける"],["amazing","すばらしい"],["excellent","優れた"],["incredible","信じがたい，すばらしい"],["outstanding","傑出した"],["disappointing","がっかりさせる"],["patience","忍耐"],["a lack of effort","努力不足"],["a hard worker","努力家"],["a legend","伝説"]],
+ L18:[["be famous for","～で有名な"],["be well-known for","～でよく知られた"],["popular","人気がある"],["beautiful","美しい"],["exciting","刺激的な"],["historical","歴史に関わりのある"],["convenient","便利な"],["elegant","優雅な，洗練された"],["cozy","居心地がよい"],["compact","コンパクトな"],["a tourist spot","観光名所"],["a village","村"],["local food","その土地の食べ物"],["entertainment","娯楽"],["a rural area","田園地帯"],["an urban area","都市部"],["the country","地方"],["a capital","首都"],["a local mascot","ご当地キャラ"],["a skyscraper","超高層ビル"],["a temple","寺"],["a shrine","神社"],["a historic site","史跡"],["a cultural heritage site","文化遺跡"]],
+ L19:[["comfortable","心地よい"],["lively","活気がある"],["quiet","静かな"],["relaxing","くつろがせる"],["stressful","ストレスの多い"],["humid","湿度の高い"],["the climate","気候"],["the atmosphere","大気，雰囲気"],["surroundings","環境"],["the population","人口"],["fresh air","新鮮な空気"],["noise pollution","騒音公害"],["medical costs","医療費"],["child raising","子育て"],["prices","物価"],["rents","家賃"],["utility costs","光熱費"],["barrier-free","バリアフリーの"],["a nursing home","介護施設"],["a neighborhood","近所"],["a residential area","住宅地"],["a condominium","（分譲）マンション"],["an apartment","アパート，マンション"],["a suburb","郊外"]],
+};
+// 同じ日本語訳がある語（成功する 等）の別解
+const VOCAB_SAME = {"成功する":["succeed","become successful"]};
+
+// 確認問題：[レッスン, 日本語, 英文（( )が空所）, 答え（空所順に並べた語。/で別解）, 選択肢]
+const CHECKS = [
+ ["L15","彼は交通渋滞に巻き込まれた","He ( ) ( ) ( ) a traffic congestion.","got involved in",["got involved in","was trapped in","was bitten by","was upset by"]],
+ ["L15","その少年は入院する必要がある","The boy needs to ( ) ( ).","be hospitalized",["be hospitalized","be rescued","be disturbed","be cheated"]],
+ ["L15","その事故は深刻な損害をもたらした","The accident ( ) serious ( ).","caused damage",["caused … damage","committed … crime","was … trapped","got … involved"]],
+ ["L15","その地域で停電があった","There was ( ) ( ) in the area.","a blackout",["a blackout","a flood","a storm","a typhoon"]],
+ ["L15","関西全域で地震が起こった","( ) ( ) occurred all over the Kansai district.","an earthquake",["An earthquake","A typhoon","A flood","A storm"]],
+ ["L16","彼は科学の進歩に貢献した","He ( ) ( ) the progress of science.","contributed to",["contributed to","introduced to","was inspired","proved to"]],
+ ["L16","そのスピーチは我々を奮い立たせた","The speech ( ) us.","inspired",["inspired","impressed","invented","introduced"]],
+ ["L16","革新的な案に誰もが驚いた","The ( ) proposal surprised everyone.","innovative",["innovative","imaginative","talented","epoch-making"]],
+ ["L16","彼は試行錯誤を通じて成功した","He succeeded through ( ) ( ) ( ).","trial and error",["trial and error","a lack of effort","an evaluation of","a reputation of"]],
+ ["L16","俳優になるという彼の目標は実現した","His ( ) to become an actor was realized.","aim",["aim","theory","function","reputation"]],
+ ["L17","彼はついに目標を達成した","He ( ) ( ) ( ) finally.","achieved his goal",["achieved his goal","won first place","lost a match","had his potential"]],
+ ["L17","彼女は困難を克服し成功した","She ( ) ( ) and succeeded.","overcame difficulties",["overcame difficulties","was praised","had potential","lost matches"]],
+ ["L17","その生徒は留学を希望している","The student hopes to ( ) ( ).","study abroad",["study abroad","become famous","win medals","get grades"]],
+ ["L17","信じがたい話に本当に驚いた","I was really surprised at the ( ) story.","incredible",["incredible","outstanding","disappointing","excellent"]],
+ ["L17","彼は努力不足のため失敗した","He failed because of ( ) ( ) ( ) ( ).","a lack of effort",["a lack of effort","a lack of patience","a lot of effort","a hard worker's"]],
+ ["L18","彼は音楽の腕前で有名だ","He ( ) ( ) ( ) his musical skills.","is famous for/is well-known for",["is famous for","is popular with","is convenient for","is elegant in"]],
+ ["L18","歴史的背景について説明した","The teacher explained the ( ) background.","historical",["historical","convenient","elegant","cozy"]],
+ ["L18","史跡を守ることは重要だ","It is important to preserve ( ) ( ) ( ).","a historic site/historic sites",["a historic site","a tourist spot","a local mascot","a rural area"]],
+ ["L18","駐車するのに便利な場所を見つけた","I found a ( ) place to park my car.","convenient",["convenient","cozy","compact","elegant"]],
+ ["L18","彼は田園地帯で育った","He was raised in ( ) ( ) ( ).","a rural area",["a rural area","an urban area","a tourist spot","a capital city"]],
+ ["L19","新しいベッドはとても心地よい","The new bed is very ( ).","comfortable",["comfortable","lively","stressful","humid"]],
+ ["L19","今日は蒸し暑い","It's hot and ( ) today.","humid",["humid","quiet","lively","relaxing"]],
+ ["L19","彼らは騒音公害に悩んでいる","They are suffering from ( ) ( ).","noise pollution",["noise pollution","fresh air","medical costs","utility costs"]],
+ ["L19","光熱費を切り詰めなければいけない","We have to cut the ( ) ( ).","utility costs",["utility costs","medical costs","child raising","noise pollution"]],
+ ["L19","近所に大きな公園がある","There is a big park in my ( ).","neighborhood",["neighborhood","suburb","condominium","apartment"]],
+];
+
+/* ================= 問題の組み立て ================= */
+const shuffle = a => { a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];} return a; };
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const PREPS = new Set(["on","of","to","in","with","from","for","at","by"]);
+
+const RANGES = []; // {id, group, name, sub, build()}
+for (const [k,g] of Object.entries(GRAMMAR)) RANGES.push({id:k,group:"Scramble 文法",name:g.name,sub:g.range+"・"+g.items.length+"問",build:()=>g.items.map(it=>grammarQ(k,g.name,it))});
+for (const [k,g] of Object.entries(IDIOMS)) RANGES.push({id:k,group:"Scramble 熟語",name:g.name,sub:g.range+"・"+g.items.length+"問",build:()=>g.items.map(it=>idiomQ(k,g.name,it))});
+for (const [k,list] of Object.entries(VOCAB)) RANGES.push({id:"v"+k,group:"VOCABULARY",name:"Lesson "+k.slice(1)+" 単語",sub:list.length+"語",build:()=>list.map((it,i)=>vocabQ(k,it,i))});
+RANGES.push({id:"chk",group:"VOCABULARY",name:"確認問題（文で穴埋め）",sub:"L15–L19・25問",build:()=>CHECKS.map((it,i)=>checkQ(it,i))});
+
+function grammarQ(rid,name,[no,text,ans,opts]){
+  let options, html;
+  const m = text.match(/［(.+?)］/);
+  if (m){ options = m[1].split(" / "); html = esc(text.replace(m[0],"\u0000")); }
+  else { options = opts; html = esc(text.replace(/[a-z]?_______/,"\u0000")); }
+  // 〔〕の日本語はヒント欄へ
+  let hint=""; html = html.replace(/〔(.+?)〕/,(_,h)=>{hint=h;return "";});
+  const pre = (text.match(/([a-z])_______/)||[])[1];
+  return {id:"g"+no, tag:"Scramble "+no+"｜"+name, html:html.replace("\u0000",'<span class="blank">'+(pre?pre+"…":"？")+'</span>'),
+    hint, answers:[ans], choices:options, typeHint:options,
+    full:esc(m?text.replace(m[0],"\u0001").replace(/〔.+?〕/,""):text.replace(/[a-z]?_______/,"\u0001").replace(/〔.+?〕/,"")).replace("\u0001","<b>"+esc(ans)+"</b>")};
+}
+function idiomQ(rid,name,[no,en,ja,ans]){
+  const answers = ans.split("/");
+  const pre = (en.match(/([a-z])_______/)||[])[1];
+  const pool = [];
+  for (const g of Object.values(IDIOMS)) for (const it of g.items) pool.push(...it[3].split("/"));
+  const isPrep = PREPS.has(answers[0]);
+  const cands = shuffle([...new Set(pool)].filter(w=>!answers.includes(w) && PREPS.has(w)===isPrep));
+  return {id:"i"+no, tag:"Scramble "+no+"｜"+name, html:esc(en).replace(/[a-z]?_______/,'<span class="blank">'+(pre?pre+"…":"？")+'</span>'),
+    hint:ja, answers, choices:[answers[0],...cands.slice(0,3)],
+    full:esc(en).replace(/[a-z]?_______/,"<b>"+esc(answers.join(" / "))+"</b>")};
+}
+function vocabQ(L,[en,ja],i){
+  const list = VOCAB[L];
+  return {id:"v"+L+"_"+i, tag:"VOCABULARY Lesson "+L.slice(1), vocab:true, en, ja,
+    others: list.filter(x=>x[0]!==en && x[1]!==ja)};
+}
+function checkQ([L,ja,en,ans,opts],i){
+  return {id:"c"+i, tag:"確認問題 Lesson "+L.slice(1), html:esc(en).replace(/\( \)/g,'<span class="blank">　</span>'),
+    hint:ja, answers:ans.split("/"), choices:opts, checkChoice:true,
+    typeNote:"空所に入る語を順に、スペース区切りで（例：got involved in）",
+    full:"答え：<b>"+esc(ans.split("/").join(" / "))+"</b>"};
+}
+
+/* ================= 採点 ================= */
+function norm(s, vocab){
+  s = s.toLowerCase().replace(/[’‘`]/g,"'").replace(/…/g," ").replace(/[.,!?;:"“”]/g," ").replace(/[～~]/g," ").replace(/\s+/g," ").trim();
+  if (vocab){
+    s = s.replace(/\b(my|his|her|your|their|our|its)\b(?= goal)/g,"one's");
+    s = s.replace(/^(a|an|the) /,"");
+    s = s.replace(/neighbourhood/g,"neighborhood");
+  }
+  return s;
+}
+
+/* ================= 画面と状態 ================= */
+const $ = id => document.getElementById(id);
+// 保存できない環境でも動くように（その場合は開いている間だけ記録）
+const MEM = {};
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return MEM[k] ?? null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){ MEM[k]=v; } },
+};
+const LS = "ronpyo_quiz_wrong_v1";
+const loadWrong = () => { try{ return new Set(JSON.parse(store.get(LS)||"[]")); }catch(e){ return new Set(); } };
+const saveWrong = s => store.set(LS, JSON.stringify([...s]));
+const radio = n => document.querySelector(`input[name=${n}]:checked`).value;
+
+// 範囲チェックボックス
+(function renderRanges(){
+  const box = $("ranges"); let cur=null, grid=null;
+  let saved=null; try{ saved = JSON.parse(store.get("ronpyo_ranges")||"null"); }catch(e){}
+  for (const r of RANGES){
+    if (r.group!==cur){
+      cur=r.group;
+      const t=document.createElement("div"); t.className="group-title";
+      t.innerHTML=`<span>${r.group}</span><button class="linkbtn" data-g="${r.group}">全部選ぶ</button>`;
+      box.appendChild(t); grid=document.createElement("div"); grid.className="grid"; box.appendChild(grid);
+    }
+    const on = saved ? saved.includes(r.id) : r.id==="g1";
+    grid.insertAdjacentHTML("beforeend",`<label class="chk"><input type="checkbox" value="${r.id}" data-g="${r.group}" ${on?"checked":""}><span>${r.name}<small>${r.sub}</small></span></label>`);
+  }
+  box.addEventListener("click",e=>{
+    const g=e.target.dataset&&e.target.dataset.g; if(!g||e.target.tagName!=="BUTTON") return;
+    const cbs=[...box.querySelectorAll(`input[data-g="${g}"]`)]; const all=cbs.every(c=>c.checked);
+    cbs.forEach(c=>c.checked=!all); updateCount();
+  });
+  box.addEventListener("change",updateCount);
+})();
+function selectedRanges(){ return [...document.querySelectorAll("#ranges input:checked")].map(c=>c.value); }
+function updateCount(){
+  const ids = selectedRanges();
+  store.set("ronpyo_ranges",JSON.stringify(ids));
+  const n = RANGES.filter(r=>ids.includes(r.id)).reduce((a,r)=>a+r.build().length,0);
+  const w = loadWrong().size;
+  $("countInfo").textContent = `選択中 ${n}問 ／ ✕の記録 ${w}問`;
+  $("startBtn").disabled = n===0; $("weakBtn").disabled = w===0;
+}
+updateCount();
+
+let Q=[], idx=0, score=0, wrongs=[], answered=false, mode="choice", dir="ej";
+
+function allQuestions(ids){ return RANGES.filter(r=>ids.includes(r.id)).flatMap(r=>r.build()); }
+function start(list){
+  mode = radio("mode"); dir = radio("dir");
+  if (radio("order")==="rand") list = shuffle(list);
+  const num = radio("num"); if (num!=="all") list = list.slice(0, +num);
+  Q=list; idx=0; score=0; wrongs=[];
+  show("quiz"); render();
+}
+function show(id){ for (const s of ["setup","quiz","result"]) $(s).classList.toggle("hidden", s!==id); window.scrollTo(0,0); }
+
+$("startBtn").onclick = () => start(allQuestions(selectedRanges()));
+$("weakBtn").onclick = () => {
+  const w = loadWrong(); const list = allQuestions(RANGES.map(r=>r.id)).filter(q=>w.has(q.id));
+  if (list.length) start(list);
+};
+$("quitBtn").onclick = () => finish();
+$("homeBtn").onclick = () => { show("setup"); updateCount(); };
+$("retryWrongBtn").onclick = () => { const ids=new Set(wrongs.map(w=>w.q.id)); const list=Q.filter(q=>ids.has(q.id)); if(list.length) start(list); };
+$("nextBtn").onclick = next;
+
+// 単語問題を出題形式に合わせて具体化
+function materialize(q){
+  if (!q.vocab) return q;
+  const typing = mode==="type";
+  const je = typing || dir==="je";
+  const others = shuffle(q.others).slice(0,3);
+  if (je){
+    const same = VOCAB_SAME[q.ja];
+    return {...q, html:esc(q.ja), hint:"英語で答えよう", answers: same||[q.en], choices:[q.en,...others.map(o=>o[0])],
+      full:esc(q.ja)+" ＝ <b>"+esc((same||[q.en]).join(" / "))+"</b>", vocabNorm:true};
+  }
+  return {...q, html:esc(q.en), hint:"意味を選ぼう", answers:[q.ja], choices:[q.ja,...others.map(o=>o[1])],
+    full:esc(q.en)+" ＝ <b>"+esc(q.ja)+"</b>"};
+}
+
+let cur=null;
+function render(){
+  answered=false;
+  cur = materialize(Q[idx]);
+  $("qpos").textContent = `${idx+1} / ${Q.length}`;
+  $("qscore").textContent = `正解 ${score}`;
+  $("qbar").style.width = (idx/Q.length*100)+"%";
+  $("qtag").textContent = cur.tag;
+  $("qtext").innerHTML = cur.html;
+  $("qhint").textContent = cur.hint || "";
+  $("qhint").style.display = cur.hint ? "" : "none";
+  $("fb").className="fb"; $("fb").innerHTML="";
+  $("nextBtn").classList.add("hidden");
+  const body = $("qbody");
+  if (mode==="choice"){
+    const opts = shuffle(cur.choices);
+    body.innerHTML = `<div class="choices">${opts.map((o,i)=>`<button class="choice" data-v="${esc(o)}"><span class="k">${i+1}</span><span>${esc(o)}</span></button>`).join("")}</div>`;
+    body.querySelectorAll(".choice").forEach(b=>b.onclick=()=>pick(b));
+    $("kbd").textContent = "キーボード：1〜"+opts.length+" で選択、Enter で次へ";
+  } else {
+    body.innerHTML = `<input class="ans" id="ans" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(cur.typeNote||"答えを入力")}">
+      <div class="typerow"><button class="btn" id="checkBtn">答え合わせ</button><button class="btn ghost" id="giveBtn">わからない</button>${cur.typeHint?'<button class="btn ghost" id="hintBtn">選択肢を見る</button>':""}</div>
+      <div class="opts-hint" id="optsHint">${cur.typeHint?"選択肢：［ "+cur.typeHint.map(esc).join(" / ")+" ］":""}</div>`;
+    $("checkBtn").onclick = ()=>check(false);
+    $("giveBtn").onclick = ()=>check(true);
+    if (cur.typeHint) $("hintBtn").onclick = ()=>$("optsHint").classList.add("show");
+    $("ans").addEventListener("keydown",e=>{ if(e.key==="Enter" && !e.isComposing){ e.preventDefault(); e.stopPropagation(); answered?next():check(false);} });
+    setTimeout(()=>$("ans").focus(),30);
+    $("kbd").textContent = "Enter で答え合わせ → もう一度 Enter で次へ";
+  }
+}
+function isCorrect(v){
+  const vn = !!cur.vocabNorm || !!cur.checkChoice;
+  return cur.answers.some(a=>norm(a,vn)===norm(v,vn));
+}
+function pick(btn){
+  if (answered) return; answered=true;
+  const v = btn.dataset.v;
+  const ok = cur.checkChoice ? norm(v,true)===norm(cur.choices[0],true) : cur.answers.includes(v);
+  $("qbody").querySelectorAll(".choice").forEach(b=>{
+    b.disabled=true;
+    const right = cur.checkChoice ? b.dataset.v===cur.choices[0] : cur.answers.includes(b.dataset.v);
+    if (right) b.classList.add("ok"); else if (b===btn) b.classList.add("ng");
+  });
+  judge(ok, v);
+}
+function check(giveUp){
+  if (answered) return;
+  const inp=$("ans"); const v=inp.value;
+  if (!giveUp && !v.trim()) return;
+  answered=true;
+  const ok = !giveUp && isCorrect(v);
+  inp.classList.add(ok?"ok":"ng"); inp.readOnly=true;
+  judge(ok, giveUp?"（わからない）":v);
+}
+function judge(ok, your){
+  const w = loadWrong();
+  if (ok){ score++; w.delete(cur.id); } else { wrongs.push({q:cur, your}); w.add(cur.id); }
+  saveWrong(w);
+  $("qscore").textContent = `正解 ${score}`;
+  const fb=$("fb");
+  fb.className = "fb show "+(ok?"ok":"ng");
+  fb.innerHTML = `<div class="h">${ok?"○ 正解":"✕ 不正解"}</div><div class="full">${cur.full}</div>`;
+  $("nextBtn").classList.remove("hidden");
+  if (mode==="choice") $("nextBtn").focus();
+}
+function next(){ if(!answered) return; idx++; if (idx>=Q.length) finish(); else render(); }
+function finish(){
+  const done = idx + (answered && idx<Q.length ? 1 : 0);
+  const total = Math.min(done, Q.length);
+  show("result");
+  $("rscore").innerHTML = `${score}<small> / ${total}</small>`;
+  const pct = total? Math.round(score/total*100):0;
+  $("rmsg").textContent = total ? `正答率 ${pct}%` : "まだ1問も解いていません";
+  $("retryWrongBtn").disabled = wrongs.length===0;
+  $("rwrongCard").classList.toggle("hidden", wrongs.length===0);
+  $("rwrong").innerHTML = wrongs.map(w=>`<li><div class="no">${esc(w.q.tag)}</div><div>${w.q.hint&&!w.q.vocab?esc(w.q.hint)+"　":""}${w.q.full}</div><div class="your">あなたの答え：${esc(w.your)}</div></li>`).join("");
+}
+
+document.addEventListener("keydown",e=>{
+  if ($("quiz").classList.contains("hidden")) return;
+  if (e.target.tagName==="INPUT") return;
+  if (e.key==="Enter" && answered){ e.preventDefault(); next(); return; }
+  if (mode==="choice" && !answered && /^[1-4]$/.test(e.key)){
+    const b=$("qbody").querySelectorAll(".choice")[+e.key-1]; if(b) pick(b);
+  }
+});
+</script>
+</body>
+</html>

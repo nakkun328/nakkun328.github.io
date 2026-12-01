@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>家庭科 赤文字まとめ</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1f2328;--sub:#6b6f76;--line:#e3e1da;--red:#d1343a;--hide:#d1343a}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--card:#22252a;--ink:#e8e8e6;--sub:#9aa0a6;--line:#33373d;--red:#ff6b6b;--hide:#b8383d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.7}
+.wrap{max-width:760px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:22px;margin:0 0 4px}
+.lead{color:var(--sub);font-size:14px;margin:0 0 14px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:16px}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 14px;cursor:pointer}
+button.on{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+nav a{font-size:13px;color:var(--sub);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--card)}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+h2{font-size:16px;margin:0 0 2px}
+.src{font-size:12px;color:var(--sub);margin-bottom:10px}
+ul{margin:0;padding-left:20px}
+li{margin-bottom:6px}
+.a{color:var(--red);font-weight:700;border-radius:4px;padding:0 3px;transition:background .15s,color .15s}
+body.hide .a{background:var(--hide);color:transparent;cursor:pointer;user-select:none}
+body.hide .a.show{background:transparent;color:var(--red)}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:4px 0 8px}
+td,th{border:1px solid var(--line);padding:5px 8px;text-align:left}
+th{background:var(--bg);font-weight:600}
+.count{font-size:13px;color:var(--sub);margin-left:auto;align-self:center}
+@media print{.bar,nav{display:none}body.hide .a{background:none;color:var(--red)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>家庭科 赤文字まとめ</h1>
+<p class="lead">プリントの空欄に赤で書き込んだ答えのまとめ。「赤シート」を押すと答えが隠れて、タップした答えだけ表示される。</p>
+
+<div class="bar">
+  <button id="hideBtn" onclick="toggleHide()">赤シート OFF</button>
+  <button onclick="showAll(true)">全部見せる</button>
+  <button onclick="showAll(false)">全部隠す</button>
+  <span class="count" id="count"></span>
+</div>
+
+<nav>
+  <a href="#s1">消費生活1 契約</a><a href="#s2">消費生活2 クレジット</a><a href="#s3">消費生活3 悪質商法</a><a href="#s4">消費生活4 家計</a>
+  <a href="#f1">食の安全1 表示</a><a href="#f2">食の安全2 添加物</a><a href="#f3">食の安全3 食中毒</a><a href="#c2">調理実習2</a>
+</nav>
+
+<section id="s1">
+<h2>消費生活1　契約で成り立つ消費生活</h2>
+<div class="src">26_消費生活１_契約.pdf</div>
+<ul>
+<li>多くの生活情報から正しい情報を見極め活用する能力 ＝ <span class="a">メディアリテラシー</span></li>
+<li>契約 ＝ 義務（<span class="a">債務</span>）と権利（<span class="a">債権</span>）が生じ、法的責任がともなう約束</li>
+<li>当事者の意思表示が（<span class="a">合致</span>）することによって成立する（<span class="a">口約束でも合意があれば成立</span>）</li>
+<li>未成年者取消権で取り消せない場合：法定代理人の同意あり／（<span class="a">成年と偽って契約、親の同意を得ていると偽る</span>）／小遣いの範囲内</li>
+</ul>
+</section>
+
+<section id="s2">
+<h2>消費生活2　クレジットカードについて知ろう</h2>
+<div class="src">26_消費生活２_クレジット.pdf</div>
+<ul>
+<li>販売信用 ＝ <span class="a">信用</span> をもとに、後払いで買物すること</li>
+<li>申し込み ⇒（<span class="a">審査</span>）⇒ カードを発行</li>
+<li>販売店はクレジット会社に <span class="a">手数料を支払う</span> 必要がある</li>
+<li>毎月一定額を支払う方法 ＝（<span class="a">リボルビング</span>）払い</li>
+<li>長所：<span class="a">現金がなくても買える</span>（＝後払いにできる）</li>
+<li>短所：<span class="a">使いすぎてしまうことがある</span>／支払い方法によっては <span class="a">手数料がかかる</span></li>
+<li>クレジットカードで買い物することは <span class="a">借金</span> することと同じ！</li>
+<li>盗難・紛失したら（<span class="a">カード会社</span>）と（<span class="a">警察</span>）に連絡する</li>
+<li>誰もが（<span class="a">多重債務</span>）に陥る危険！</li>
+<li>複利：2年後 100×1.05×1.05 ＝ <span class="a">110.25</span>／n年後 <span class="a">100×1.05ⁿ</span></li>
+<li>単利：n年後 <span class="a">100＋(100×0.05)×n</span></li>
+<li>10万円を年率15％で借りた場合、1年間の利子は（<span class="a">15000</span>）円、1ヶ月（31日）の利子は（<span class="a">15000×31/365</span>）円 ≒ 1,274円</li>
+<li>リボ払い（元利定額式）：最初の月の利子分 100000×0.15÷12 ＝ <span class="a">1250</span>　元金充当額 10000−1250 ＝ <span class="a">8750</span>　元金残高 100000−8750 ＝ <span class="a">91250</span></li>
+<li>11回目に支払い終了、支払い合計は <span class="a">107497</span> 円（元金定額式なら計 <span class="a">106875</span> 円 → 返済総額は元利定額式の方が多い）</li>
+<li>多重債務の解決方法 ④ <span class="a">自己破産</span></li>
+<li>ただし（<span class="a">浪費</span>）と（<span class="a">ギャンブル</span>）による多重債務は免責が認められない</li>
+</ul>
+</section>
+
+<section id="s3">
+<h2>消費生活3　くらしに潜む悪質商法・トラブル</h2>
+<div class="src">26_消費生活3_くらしに潜む悪質商法.pdf</div>
+<ul>
+<li>（<span class="a">クーリング・オフ</span>）制度による契約の解除</li>
+<li>上記のような商法については <span class="a">特定商取引法</span> において一定のルールが設けられている</li>
+</ul>
+<table>
+<tr><th>取引</th><th>例</th><th>期間</th></tr>
+<tr><td>訪問販売・電話勧誘販売</td><td>キャッチセールス、アポイントメントセールス</td><td rowspan="2"><span class="a">8</span>日間</td></tr>
+<tr><td>継続的なサービス</td><td>語学教室、学習塾、エステなど</td></tr>
+<tr><td>連鎖販売取引</td><td>マルチ商法</td><td rowspan="2"><span class="a">20</span>日間</td></tr>
+<tr><td>業務提供誘引販売</td><td>モニター商法</td></tr>
+</table>
+<ul>
+<li>未成年者取り消し権は <span class="a">民法</span> に規定</li>
+<li>取り消せない場合 ③（<span class="a">こづかい</span>）の範囲の契約</li>
+<li><span class="a">消費者契約法</span> による解決（すべての消費者契約が対象）</li>
+</ul>
+</section>
+
+<section id="s4">
+<h2>消費生活4　家計のマネージメント</h2>
+<div class="src">26_消費生活4_家計のマネージメント・リスク管理.pdf</div>
+<ul>
+<li>非消費支出（<span class="a">天引き</span>）＝ <span class="a">社会保険</span>（健康保険・厚生年金・雇用保険・介護保険）＋ <span class="a">税金</span>（所得税・住民税）</li>
+<li>［収入］−［税金・社会保険料］＝［<span class="a">可処分所得</span>］＝ 手取り</li>
+<li>国民年金の3つの保障：老齢年金、障害年金、（<span class="a">遺族年金</span>）</li>
+<li>人生の三大出費：<span class="a">住宅</span>資金・<span class="a">教育</span>資金・<span class="a">老後</span>資金</li>
+<li>収益性が高いと安全性は <span class="a">低い</span>／収益性が高いと流動性は <span class="a">低い</span></li>
+<li>予想される支出のためのお金は <span class="a">安全性</span> 重視</li>
+<li>急な支出（病気・災害）に備えるためのお金は <span class="a">流動性</span> 重視</li>
+<li>上記以外の余裕資金は <span class="a">収益性</span> 重視でもよい</li>
+<li>「3年後に子どもが大学に入学するため資金を預けたい」→ <span class="a">安全性</span> 重視</li>
+<li>「資金に余裕がある。投資して増やしたい」→ <span class="a">収益性</span> 重視</li>
+<li>「良い家具を見つけたら即購入したい」→ <span class="a">流動性</span> 重視</li>
+</ul>
+</section>
+
+<section id="f1">
+<h2>食の安全No.1　安全に食べるために〜表示を知る〜</h2>
+<div class="src">26_食の安全No1_食の表示.pdf</div>
+<ul>
+<li>原材料名は <span class="a">重量</span> が多いものから順に記載</li>
+<li>先に食材、そのあと（<span class="a">添加物</span>）の表示。食材のあと、改行または <span class="a">／</span> で区切ってから添加物</li>
+<li>消費期限：（<span class="a">安全に食べられる</span>）期限</li>
+<li>賞味期限：（<span class="a">おいしく食べられる</span>）期限</li>
+<li>示された保存方法を守り、<span class="a">未開封</span> であることが条件</li>
+<li>消費期限：<span class="a">①刺身 ②ケーキ ⑥サンドイッチ</span>／賞味期限：<span class="a">③牛乳 ④卵 ⑤せんべい ⑦ソーセージ</span>／⑧アイスクリーム：<span class="a">なし</span></li>
+<li>アレルギー表示8品目：エビ、カニ、（<span class="a">小麦</span>）、（<span class="a">そば</span>）、卵、乳、落花生、くるみ</li>
+<li>「ノンシュガー」なら甘くないのか？ → <span class="a">人工甘味料を使った甘いものも「ノンシュガー」（甘くないとは限らない）</span></li>
+<li>＜<span class="a">トレーサビリティ</span>＞＝ 生産履歴の表示</li>
+<li><span class="a">牛</span>トレーサビリティ制度（BSE対策）／<span class="a">米</span>トレーサビリティ制度（事故米不正転売事件）</li>
+<li>有機JAS：農薬や <span class="a">化学肥料</span> などの化学物質を3年間使わず生産</li>
+<li>①<span class="a">特定保健用</span>食品（トクホ）：効能表示を <span class="a">消費者庁</span> によって審査・許可</li>
+<li>③<span class="a">機能性表示</span>食品：機能性が <span class="a">事業者</span> の責任において表示される（届け出制）</li>
+</ul>
+</section>
+
+<section id="f2">
+<h2>食の安全No.2　食品添加物は危ない？</h2>
+<div class="src">26_食の安全No2_添加物.pdf</div>
+<ul>
+<li>酸化防止剤：<span class="a">ビタミンC</span>（L-アスコルビン酸）→ お茶・清涼飲料水／<span class="a">ビタミンE</span>（トコフェロール）→ 油脂</li>
+<li>防かび剤（収穫後に塗布）＝【<span class="a">ポストハーベスト</span>農薬】</li>
+<li>タール系色素（赤色2号など）の原料は <span class="a">石油</span></li>
+<li>亜硝酸ナトリウム（発色剤）は <span class="a">ボツリヌス菌</span> の増殖を抑える効果があるが、毒性に懸念</li>
+<li>ハムの価格：ハム① 約 <span class="a">145</span> 円/100g／ハム② 約 <span class="a">541</span> 円/100g</li>
+<li>国産豚ロース肉 約 <span class="a">199</span> 円/100g／米国産豚ロース肉 約 <span class="a">129</span> 円/100g</li>
+<li>値段の差の理由：<span class="a">肉以外の原料でかさ増ししている。味・風味・見た目を補うために様々な添加物が使われている（発色剤だけではピンク色にならないので着色料（カルミン酸）も入っている）</span></li>
+</ul>
+</section>
+
+<section id="f3">
+<h2>食の安全No.3　食中毒</h2>
+<div class="src">26_食の安全No3食中毒.pdf</div>
+<table>
+<tr><th>菌・毒素</th><th>空欄</th></tr>
+<tr><td>カンピロバクター</td><td>（<span class="a">食肉</span>）が感染源</td></tr>
+<tr><td>腸管出血性大腸菌 O-157</td><td>ベロ毒素 → 腸管出血 →（<span class="a">血便</span>）</td></tr>
+<tr><td>サルモネラ菌</td><td>（<span class="a">卵</span>）の生食／卵の生食は（<span class="a">賞味</span>）期限内</td></tr>
+<tr><td>腸炎ビブリオ菌</td><td>生の（<span class="a">魚介類</span>）／好塩菌なので（<span class="a">真水</span>）で洗えば防げる</td></tr>
+<tr><td>ボツリヌス菌</td><td>市販のソーセージで食中毒にならない理由 → <span class="a">亜硝酸ナトリウム</span>（添加物）</td></tr>
+<tr><td>ノロウイルス</td><td><span class="a">冬</span> に多く発生</td></tr>
+<tr><td>テトロドトキシン</td><td>（<span class="a">ふぐ</span>）</td></tr>
+<tr><td>ソラニン</td><td>（<span class="a">じゃがいも</span>）</td></tr>
+</table>
+<ul>
+<li>菌を死滅させる：しっかり加熱。<span class="a">75</span>℃以上で <span class="a">1</span> 分間</li>
+<li>A 新鮮な魚や肉なら食中毒の心配はない（<span class="a">×</span>）</li>
+<li>B 賞味期限まで2週間あるソーセージでも開封したら早めに食べる（<span class="a">○</span>）</li>
+<li>C 食中毒菌は−15℃以下の冷凍庫で増殖が停止し、死滅する（<span class="a">×</span>）← 死滅はしない</li>
+<li>D 冷凍の魚や肉は常温の方が早く解凍できるので菌が繁殖しにくい（<span class="a">×</span>）</li>
+</ul>
+</section>
+
+<section id="c2">
+<h2>調理実習2　鶏肉のトマト煮・みかん入り牛乳かん</h2>
+<div class="src">第2回鶏肉のトマト煮・みかん入り牛乳かん.pdf</div>
+<table>
+<tr><th></th><th>寒天</th><th>ゼラチン</th></tr>
+<tr><td>原料</td><td>天草やオゴノリ</td><td>牛や豚の骨や皮の結合組織</td></tr>
+<tr><td>主成分</td><td>炭水化物（<span class="a">食物繊維</span>）</td><td>たんぱく質（<span class="a">コラーゲン</span>）</td></tr>
+<tr><td>凝固温度</td><td>【<span class="a">常温</span>】約35℃以下</td><td>【<span class="a">冷蔵</span>】約13℃以下</td></tr>
+<tr><td>用途</td><td>羊羹、ところてん（和菓子）</td><td>ゼリー、ババロア（洋菓子）</td></tr>
+</table>
+</section>
+</div>
+
+<script>
+const A=[...document.querySelectorAll('.a')];
+document.getElementById('count').textContent=A.length+'個';
+A.forEach(a=>a.addEventListener('click',()=>a.classList.toggle('show')));
+function toggleHide(){const on=document.body.classList.toggle('hide');const b=document.getElementById('hideBtn');b.classList.toggle('on',on);b.textContent='赤シート '+(on?'ON':'OFF');A.forEach(a=>a.classList.remove('show'))}
+function showAll(v){if(!document.body.classList.contains('hide')&&!v)toggleHide();A.forEach(a=>a.classList.toggle('show',v))}
+</script>
+</body>
+</html>
