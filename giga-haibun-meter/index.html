@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>ギガ配分メーター</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+JP:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: instrument panel. The month's readings go in on the left, today's allowance and its charts read out on the right; one column on a phone, allowance first. */
+:root{
+  --plane:#eef1f5; --surface:#fcfdfe; --ink:#0f1620; --ink-2:#4a5463; --muted:#6f7987;
+  --grid:#e3e7ec; --axis:#c2c9d2; --border:rgba(15,22,32,.12); --field:#ffffff;
+  --s1:#2a78d6; --s1-soft:#86b6ef; --s2:#eb6834; --ref:#8a93a0;
+  --accent-fill:#1c5cab; --on-accent:#ffffff;
+  --good:#0ca30c; --warn:#fab219; --crit:#d03b3b;
+  --sans:"IBM Plex Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --plane:#0d1014; --surface:#161a20; --ink:#f2f5f8; --ink-2:#bcc4cf; --muted:#8f98a5;
+    --grid:#252b33; --axis:#39414c; --border:rgba(255,255,255,.12); --field:#0f1318;
+    --s1:#3987e5; --s1-soft:#1c5cab; --s2:#d95926; --ref:#8a93a0;
+    --accent-fill:#3987e5; --on-accent:#0b1220;
+    --good:#0ca30c; --warn:#fab219; --crit:#d03b3b; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --plane:#0d1014; --surface:#161a20; --ink:#f2f5f8; --ink-2:#bcc4cf; --muted:#8f98a5;
+  --grid:#252b33; --axis:#39414c; --border:rgba(255,255,255,.12); --field:#0f1318;
+  --s1:#3987e5; --s1-soft:#1c5cab; --s2:#d95926; --ref:#8a93a0;
+  --accent-fill:#3987e5; --on-accent:#0b1220;
+  --good:#0ca30c; --warn:#fab219; --crit:#d03b3b; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{background:var(--plane);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.65;-webkit-text-size-adjust:100%}
+.wrap{max-width:1180px;margin-inline:auto;padding-inline:20px;padding-block:28px 56px;display:flex;flex-direction:column;gap:28px}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0}
+ul,ol{padding:0;list-style:none}
+h1,h2,h3{text-wrap:balance;line-height:1.35}
+a{color:var(--s1);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px;border-radius:4px}
+.num{font-variant-numeric:tabular-nums}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--muted)}
+
+/* masthead */
+.mast{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 20px}
+.mast h1{font-size:20px;font-weight:700;letter-spacing:.01em}
+.mast p{color:var(--ink-2);font-size:13px;max-width:62ch}
+
+/* grid */
+.board{display:grid;gap:28px;grid-template-columns:minmax(0,1fr);grid-template-areas:"hero" "in" "rest"}
+.hero{grid-area:hero;min-width:0}
+.inputs{grid-area:in;min-width:0}
+.results{grid-area:rest;min-width:0;container-type:inline-size;display:flex;flex-direction:column;gap:36px}
+@media (min-width:980px){
+  .board{grid-template-columns:340px minmax(0,1fr);grid-template-areas:"in hero" "in rest";grid-template-rows:auto 1fr;column-gap:36px}
+  .inputs{align-self:start;position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);max-height:calc(100vh - 32px);overflow:auto;padding-bottom:0}
+  .board .inputs .more{display:block;position:sticky;bottom:0;height:30px;margin-top:-12px;flex:none;pointer-events:none;background:linear-gradient(to bottom,transparent,var(--surface) 75%)}
+}
+
+/* hero */
+.hero{display:flex;flex-direction:column;gap:18px;container-type:inline-size}
+.hero-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.sample{font-size:12px;color:var(--ink-2);border:1px dashed var(--axis);border-radius:999px;padding:2px 10px}
+.hero-main{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 28px}
+.hero-fig{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.hero-fig .lead{font-size:16px;font-weight:500;color:var(--ink-2)}
+.hero-fig .big{font-size:clamp(56px,13cqw,88px);font-weight:700;line-height:1;letter-spacing:-.02em}
+.hero-fig .big small{font-size:.42em;font-weight:600;margin-left:2px;letter-spacing:0}
+.hero-sub{font-size:16px;max-width:36em;flex:1 1 260px;min-width:0}
+.hero-sub b{font-weight:700}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:3px 12px 3px 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--ink)}
+.pill::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ref);flex:none}
+.pill[data-tone="good"]::before{background:var(--good)}
+.pill[data-tone="warn"]::before{background:var(--warn);border-radius:2px;transform:rotate(45deg)}
+.pill[data-tone="crit"]::before{background:var(--crit);border-radius:1px}
+.pill[data-tone="go"]::before{background:var(--s1)}
+
+/* the usage meter with today's stop line */
+.meter{position:relative;padding-block:26px 40px}
+.track{position:relative;height:14px;border-radius:7px;background:color-mix(in srgb,var(--mfill) 20%,var(--plane));--mfill:var(--s1)}
+.fill{position:absolute;inset:0 auto 0 0;border-radius:7px;background:var(--mfill);min-width:3px}
+.mk{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink);border-radius:1px;transform:translateX(-1px)}
+.mk.ideal{background:var(--ref);top:-3px;bottom:-9px}
+.flag{position:absolute;font-size:12px;white-space:nowrap;color:var(--ink-2);line-height:1.2}
+.flag b{color:var(--ink);font-weight:600}
+.flag.top{top:0}
+.flag.bot{top:54px}
+.scale{position:absolute;left:0;right:0;top:42px;display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+/* stat tiles */
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--grid);border:1px solid var(--grid);border-radius:10px;overflow:hidden}
+.tile{background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile dt{font-size:12px;color:var(--ink-2)}
+.tile dd.v{font-size:19px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.tile dd.n{font-size:12px;color:var(--muted);line-height:1.45}
+@container (min-width:640px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* inputs */
+.inputs{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:20px}
+.inputs h2{font-size:15px;font-weight:700}
+.inputs .more{display:none}
+.inputs .hint{font-size:12px;color:var(--ink-2);line-height:1.55}
+fieldset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:12px;min-width:0}
+legend{padding:0;font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--muted);margin-bottom:10px}
+.f{display:flex;flex-direction:column;gap:5px;min-width:0}
+.f>label,.f>.lab{font-size:13px;font-weight:500}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+input[type=number],input[type=datetime-local],input[type=time],select,textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--field);border:1px solid var(--axis);border-radius:6px;padding:6px 9px;min-width:0;max-width:100%}
+input[type=number]{width:5.4em;font-variant-numeric:tabular-nums}
+input[type=datetime-local]{width:100%}
+input:disabled{color:var(--muted);background:var(--plane)}
+input[type=range]{flex:1 1 120px;min-width:0;accent-color:var(--accent-fill)}
+.unit{font-size:13px;color:var(--ink-2)}
+#w{width:6em}
+#cap,#rday{width:4.6em}
+/* facts */
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.days label{position:relative;display:block}
+.days input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.days span{display:block;text-align:center;font-size:13px;font-weight:500;padding:6px 0;border-radius:6px;border:1px solid var(--axis);color:var(--muted);background:var(--field)}
+.days input:checked+span{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--on-accent)}
+.days input:focus-visible+span{outline:2px solid var(--s1);outline-offset:2px}
+.check{display:flex;align-items:flex-start;gap:8px;font-size:13px;cursor:pointer}
+.check input{margin:4px 0 0;accent-color:var(--accent-fill);flex:none}
+.note{font-size:12px;color:var(--ink-2);line-height:1.5}
+.note.alert{color:var(--ink);border-left:3px solid var(--warn);padding-left:8px}
+button.ghost{font:inherit;font-size:13px;color:var(--ink);background:transparent;border:1px solid var(--axis);border-radius:6px;padding:6px 12px;cursor:pointer;align-self:flex-start}
+button.ghost:hover{background:var(--plane)}
+button.ghost.sm{font-size:12px;padding:3px 9px}
+.logadd{margin-top:10px}
+.logadd input[type=datetime-local]{width:auto;flex:1 1 180px;font-size:13px}
+.logadd input[type=number]{font-size:13px;width:4.6em}
+hr{border:0;border-top:1px solid var(--grid);margin:0;width:100%}
+
+/* result sections */
+.sec{display:flex;flex-direction:column;gap:14px;min-width:0}
+.sec-head{display:flex;flex-direction:column;gap:4px}
+.sec-head h2{font-size:18px;font-weight:700}
+.sec-head p{font-size:13px;color:var(--ink-2);max-width:66ch}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel h3{font-size:14px;font-weight:600}
+.panel .cap{font-size:12px;color:var(--ink-2);margin-top:-8px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12px;color:var(--ink-2)}
+.legend li{display:flex;align-items:center;gap:7px}
+.key{width:18px;height:0;border-top:2px solid var(--k);flex:none}
+.key.dash{border-top-style:dashed}
+.chart{position:relative;min-width:0}
+.chart svg{display:block;max-width:100%;border-radius:6px}
+.chart .grid{stroke:var(--grid);stroke-width:1}
+.chart .axis{stroke:var(--axis);stroke-width:1}
+.chart .tick{font-family:var(--mono);font-size:11px;fill:var(--muted)}
+.chart .vl{stroke:var(--ink-2);stroke-width:1}
+.chart .vt{font-size:11px;fill:var(--ink-2);font-weight:500}
+.chart .ml{font-size:12px;fill:var(--ink);font-weight:600;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+.chart .cross{stroke:var(--ink-2);stroke-width:1}
+.tip{position:absolute;top:6px;z-index:2;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 6px 20px rgba(0,0,0,.14);min-width:150px;display:flex;flex-direction:column;gap:3px}
+.tip .th{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.tip .tr{display:flex;align-items:center;gap:7px;color:var(--ink-2)}
+.tip .tr b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums;min-width:3.2em}
+details.tbl summary{font-size:12px;color:var(--ink-2);cursor:pointer;width:fit-content}
+.tscroll{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;font-size:13px;width:100%}
+th,td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--grid);white-space:nowrap;font-variant-numeric:tabular-nums}
+th{font-weight:500;color:var(--ink-2);font-size:12px}
+th:first-child,td:first-child{text-align:left}
+
+/* day bars */
+.bars{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;align-items:end}
+.bar{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:4px 0;border-radius:6px}
+.bar:hover,.bar:focus-visible{background:var(--plane)}
+.bar .bv{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.bar .col{width:100%;height:120px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--axis)}
+.bar .col i{display:block;width:min(24px,70%);background:var(--s1-soft);border-radius:4px 4px 0 0;min-height:2px}
+.bar.today .col i{background:var(--s1)}
+.bar .bd{font-size:12px;color:var(--ink-2);line-height:1.3;text-align:center}
+.bar.today .bd{color:var(--ink);font-weight:600}
+.bar .bt{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center;line-height:1.3}
+
+.facts{display:grid;grid-template-columns:minmax(0,1fr);gap:8px 28px;font-size:13px}
+.facts div{display:flex;flex-direction:column;gap:1px}
+.facts dt{font-weight:600}
+.facts dd{color:var(--ink-2)}
+@container (min-width:640px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.foot{font-size:12px;color:var(--ink-2);display:flex;flex-direction:column;gap:6px;max-width:80ch}
+@media (prefers-reduced-motion:no-preference){.fill{transition:width .25s ease}}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header class="mast">
+    <h1>ギガ配分メーター</h1>
+    <p>月のデータ量と今月使った量を入れると、今日あと何GB使えるかと今月のペースを計算します。</p>
+  </header>
+
+  <main class="board">
+    <section class="hero" aria-live="polite">
+      <div class="hero-head">
+        <span class="eyebrow" id="heroEyebrow">今日の配分</span>
+        <span class="pill" id="pacePill" data-tone="ok">ペース通り</span>
+        <span class="sample" id="sampleTag"></span>
+      </div>
+      <div class="hero-main">
+        <p class="hero-fig"><span class="lead" id="heroLead">今日はあと</span><span class="big num" id="heroNum">0<small>GB</small></span><span class="lead" id="heroTail">使える</span></p>
+        <p class="hero-sub" id="heroSub"></p>
+      </div>
+      <div class="meter" id="meter" role="img" aria-label="今月の使用量">
+        <span class="flag top" id="flagStop"></span>
+        <div class="track" id="track"><div class="fill" id="fill"></div><i class="mk ideal" id="mkIdeal"></i><i class="mk" id="mkStop"></i></div>
+        <div class="scale" aria-hidden="true"><span>0</span><span id="scMid">10</span><span id="scMax">20GB</span></div>
+        <span class="flag bot" id="flagIdeal"></span>
+      </div>
+      <dl class="tiles" id="tiles"></dl>
+    </section>
+
+    <form class="inputs" id="form" autocomplete="off">
+      <div>
+        <h2>いまの数値</h2>
+        <p class="hint">スマホやキャリアのアプリで見られる「今月の使用量」を入れます。入力はこのブラウザにだけ保存されます。</p>
+      </div>
+
+      <fieldset>
+        <legend>今月のデータ量</legend>
+        <div class="f">
+          <label for="w">今月使った量</label>
+          <div class="row"><input type="number" id="w" min="0" step="0.01" inputmode="decimal"><span class="unit">GB</span><input type="range" id="wr" min="0" max="20" step="0.1" aria-label="今月使った量"></div>
+          <p class="note alert" id="usedNote" hidden></p>
+        </div>
+        <div class="f">
+          <label for="cap">月のデータ量</label>
+          <div class="row"><input type="number" id="cap" min="0.1" step="1" inputmode="decimal"><span class="unit">GB</span></div>
+          <p class="note">繰り越しや追加購入がある月は、その分を足した量を入れてください。</p>
+        </div>
+        <div class="f">
+          <label for="rday">更新日</label>
+          <div class="row"><span class="unit">毎月</span><input type="number" id="rday" min="1" max="31" step="1" inputmode="numeric"><span class="unit">日</span></div>
+          <p class="note" id="rAt"></p>
+        </div>
+      </fieldset>
+
+      <hr>
+
+      <fieldset>
+        <legend>使い方</legend>
+        <div class="f">
+          <span class="lab" id="dLab">データ通信を使う曜日</span>
+          <div class="days" role="group" aria-labelledby="dLab">
+            <label><input type="checkbox" id="d1"><span>月</span></label>
+            <label><input type="checkbox" id="d2"><span>火</span></label>
+            <label><input type="checkbox" id="d3"><span>水</span></label>
+            <label><input type="checkbox" id="d4"><span>木</span></label>
+            <label><input type="checkbox" id="d5"><span>金</span></label>
+            <label><input type="checkbox" id="d6"><span>土</span></label>
+            <label><input type="checkbox" id="d0"><span>日</span></label>
+          </div>
+          <p class="note alert" id="dayNote" hidden></p>
+        </div>
+        <div class="f">
+          <span class="lab" id="hLab">使う時間帯</span>
+          <div class="row" role="group" aria-labelledby="hLab"><select id="st" aria-label="開始時刻"></select><span class="unit">から</span><select id="en" aria-label="終了時刻"></select><span class="unit">まで</span></div>
+        </div>
+        <div class="f">
+          <label for="burn">これからの消費ペース</label>
+          <div class="row"><input type="number" id="burn" min="0" step="0.1" inputmode="decimal"><span class="unit">GB / 日</span></div>
+          <label class="check"><input type="checkbox" id="auto"><span>今月ここまでの実績から自動で出す</span></label>
+        </div>
+      </fieldset>
+
+      <button type="button" class="ghost" id="toSample">サンプル値に戻す</button>
+      <div class="more" aria-hidden="true"></div>
+    </form>
+
+    <div class="results">
+      <section class="sec">
+        <div class="sec-head">
+          <h2>今月のペース</h2>
+          <p id="paceText"></p>
+        </div>
+        <div class="panel">
+          <h3>今月の使用量の進み方</h3>
+          <ul class="legend">
+            <li><i class="key" style="--k:var(--ref)"></i>持続可能ペース(更新日にちょうど使い切る)</li>
+            <li><i class="key" style="--k:var(--s2)"></i>実績と予測</li>
+            <li><i class="key" style="--k:var(--s1)"></i>おすすめ配分</li>
+          </ul>
+          <div class="chart" id="chPace"></div>
+          <p class="cap" style="margin-top:0" id="paceCap"></p>
+          <details class="tbl"><summary>表で見る</summary><div class="tscroll"><table id="tbPace"></table></div></details>
+          <details class="tbl" id="logBox"><summary id="logSum">記録した値</summary>
+            <p class="note" style="margin-top:8px">使った量を入れるたびに、その時刻と値をこのブラウザに記録します。5分以内の入れ直しは1件にまとめます(その日最初の記録は残します)。外部には送りません。</p>
+            <div class="row logadd">
+              <label class="unit" for="logT">過去の値を追加</label>
+              <input type="datetime-local" id="logT">
+              <input type="number" id="logW" min="0" step="0.01" inputmode="decimal" aria-label="使った量"><span class="unit">GB</span>
+              <button type="button" class="ghost sm" id="logAdd">追加</button>
+            </div>
+            <p class="note alert" id="logMsg" hidden></p>
+            <div class="tscroll"><table id="tbLog"></table></div>
+            <button type="button" class="ghost sm" id="logClear" style="margin-top:10px">記録をすべて消す</button>
+          </details>
+        </div>
+        <div class="panel">
+          <h3>これから7日の配分</h3>
+          <p class="cap">棒は、その日に使ってよい量。下の数字は、その日の終わりに今月の使用量が指す値です。</p>
+          <div class="bars" id="bars"></div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-head">
+          <h2>計算のしくみと前提</h2>
+        </div>
+        <div class="panel">
+          <dl class="facts">
+            <div><dt>今日の配分</dt><dd>今日の始まりの使用量(前日最後の記録、なければ今日最初の記録)から、残りのデータ量を次の更新日までの利用時間(選んだ曜日と時間帯)で割って今日の分を決めます。今日使っても今日の停止線は動かず、使いすぎた分は明日以降の配分から引きます。</dd></div>
+            <div><dt>消費ペース</dt><dd>今月の更新日からいままでの利用時間で使った量を割った値です。手入力に切り替えると、その値で予測します。</dd></div>
+            <div><dt>記録と実績の線</dt><dd>使った量を入れるたびに時刻と一緒に記録し、記録した点を結んだ線を実際のペースとして描きます。更新日を過ぎて最初に開いたときは、使った量を 0 に戻します。</dd></div>
+            <div><dt>計算に入れていないもの</dt><dd>Wi-Fi での通信、速度制限後の低速通信、使い放題のアプリなど、データ量に数えられない通信は含めていません。</dd></div>
+          </dl>
+        </div>
+        <div class="foot">
+          <p>このページは実際の通信量を読み取りません。計算に使うのは入力した数値だけです。</p>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+/*CORE*/
+const H=36e5,DAY=864e5,WEEK=7*DAY,DT=15*6e4;
+function dayStart(t){const x=new Date(t);x.setHours(0,0,0,0);return x;}
+function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
+function activeHours(a,b,c){a=+a;b=+b;if(!(b>a))return 0;let sum=0;for(let d=dayStart(a);+d<b;d=addDays(d,1)){if(!c.days[d.getDay()])continue;const lo=Math.max(a,+d+c.start*H),hi=Math.min(b,+d+c.end*H);if(hi>lo)sum+=hi-lo;}return sum/H;}
+function advanceActive(a,hrs,c){a=+a;let d=dayStart(a);for(let n=0;n<120;n++,d=addDays(d,1)){if(!c.days[d.getDay()])continue;const lo=Math.max(a,+d+c.start*H),hi=+d+c.end*H;if(hi<=lo)continue;const len=(hi-lo)/H;if(hrs<=len)return lo+hrs*H;hrs-=len;}return null;}
+function isActive(t,c){const d=new Date(t);if(!c.days[d.getDay()])return false;const h=(t-dayStart(t))/H;return h>=c.start&&h<c.end;}
+
+function compute(now,s,log){
+  now=+now;const c={days:s.days,start:s.start,end:s.end};
+  // the billing month: from the last renewal (WS) to the next one (R)
+  const R=+s.R,WS=+s.PS,AH=(a,b)=>activeHours(a,b,c);
+  const total=AH(WS,R),elapsed=AH(WS,now),remain=AH(now,R);
+  const W=s.W,left=Math.max(0,100-W);
+  const todayEnd=Math.min(R,+addDays(dayStart(now),1));
+  const todayRemain=AH(now,todayEnd);
+  const perDay=s.end-s.start;
+  const autoRate=(elapsed>=2&&W>0)?W/elapsed:(total>0?100/total:0);
+  const rate=s.auto?autoRate:(perDay>0?s.burn/perDay:0);
+  const ideal=total>0?elapsed/total*100:0;
+  const need=rate>0?left/rate:Infinity;
+  const depletionAt=(left>0&&need<remain-1e-6)?advanceActive(now,need,c):null;
+  const projRaw=W+rate*remain;
+  // Today's stop line is set from the reading at the start of the day (last record before today,
+  // else today's first record), so using more today does not push the line up.
+  const d0=+dayStart(now);let a0=now,W0=W;
+  if(WS>=d0){a0=WS;W0=0;}
+  else{const L=(log||[]).filter(e=>e&&isFinite(e.t)&&isFinite(e.W)&&e.t>WS&&e.t<=now+6e4).sort((a,b)=>a.t-b.t);
+    const before=L.filter(e=>e.t<d0),inToday=L.filter(e=>e.t>=d0);
+    if(before.length){a0=d0;W0=Math.min(W,+before[before.length-1].W);}
+    else if(inToday.length){a0=inToday[0].t;W0=Math.min(W,+inToday[0].W);}}
+  const aRemain=AH(a0,R),aToday=AH(a0,todayEnd);
+  const stopToday=aRemain>0?Math.min(100,W0+(100-W0)*aToday/aRemain):100;
+  const todayOver=todayRemain<0.05,base=todayOver?W:Math.max(W,stopToday),after=AH(todayEnd,R);
+  const days=[];let cum=base;
+  for(let d=dayStart(now);+d<R;d=addDays(d,1)){
+    if(+d===d0){days.push({date:+d,hours:aToday,pct:Math.max(0,stopToday-W0),cum:base,today:true});continue;}
+    const hrs=AH(+d,Math.min(R,+addDays(d,1)));const pct=after>0?(100-base)*hrs/after:0;cum+=pct;days.push({date:+d,hours:hrs,pct,cum:Math.min(100,cum),today:false});}
+  let focus=days[0]||{date:d0,hours:0,pct:left,cum:100,today:true};
+  if(remain>0&&todayOver){const nx=days.find(x=>!x.today&&x.hours>0.05);if(nx)focus=nx;}
+  const noActive=!(remain>0);
+  const budget=noActive?left:(focus.today?Math.max(0,stopToday-W):focus.pct);
+  const stopAt=noActive?100:(focus.today?stopToday:focus.cum);
+  const over=(!noActive&&focus.today)?Math.max(0,W-stopToday):0;
+  // recorded readings of this week: solid line through them; before the first one the path is an estimate
+  const recs=(log||[]).filter(e=>e&&e.t>WS&&e.t<now-3e4&&isFinite(e.W)).map(e=>[+e.t,Math.min(100,Math.max(0,+e.W))]).sort((a,b)=>a[0]-b[0]);
+  const t1=recs.length?recs[0][0]:now,W1=recs.length?recs[0][1]:W,e1=AH(WS,t1),trail=recs.concat([[now,W]]);
+  const est=t=>e1>0?W1*AH(WS,t)/e1:W1*(t-WS)/Math.max(1,t1-WS);
+  const interp=t=>{let i=1;while(i<trail.length-1&&trail[i][0]<t)i++;const a=trail[i-1],b=trail[i];return b[0]===a[0]?b[1]:a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]);};
+  const fns={
+    sustain:t=>total>0?AH(WS,t)/total*100:0,
+    actual:t=>t>now?null:(t<=t1?est(t):interp(t)),
+    proj:t=>t<now?null:Math.min(100,W+rate*AH(now,t)),
+    rec:t=>{if(t<now)return null;if(t<=todayEnd){const dn=AH(now,todayEnd);return dn>0?W+(base-W)*AH(now,t)/dn:W;}return after>0?base+(100-base)*AH(todayEnd,t)/after:base;}};
+  return{now,R,WS,c,W,left,total,elapsed,remain,todayRemain,perDay,autoRate,rate,ideal,delta:W-ideal,depletionAt,projRaw,days,focus,noActive,budget,stopAt,over,W0,anchorT:a0,fns,recs,trail,firstRec:t1};
+}
+/*ENDCORE*/
+
+(function(){
+const $=id=>document.getElementById(id),WD=['日','月','火','水','木','金','土'],KEY='giga-meter-v1',LOGKEY='giga-meter-log-v1';
+const p2=n=>String(n).padStart(2,'0');
+const gbs=v=>{v=Math.max(0,v);return String(Number(v.toFixed(v<1?2:1)));};
+let cap=20;const G=p=>gbs(p/100*cap);  // the core works in % of the month's data; the page shows GB
+const hm=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes());};
+const md=t=>{const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+'('+WD[d.getDay()]+')';};
+const dt=t=>md(t)+' '+hm(t);
+function rel(t,now){const a=+dayStart(t),b=+dayStart(now);if(a===b)return '今日 '+hm(t);if(a===+addDays(new Date(b),1))return '明日 '+hm(t);return dt(t);}
+function dayName(t,now){const a=+dayStart(t),b=+dayStart(now);return a===b?'今日':a===+addDays(new Date(b),1)?'明日':md(t);}
+function dur(h){if(!(h>0))return '0分';const m=Math.round(h*60);if(m<60)return m+'分';if(m<48*60){const mm=m%60;return Math.floor(m/60)+'時間'+(mm?mm+'分':'');}const hh=Math.round(m/60);return Math.floor(hh/24)+'日'+(hh%24?hh%24+'時間':'');}
+const toIn=t=>{const d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes());};
+const num=(id,def)=>{const v=parseFloat($(id).value);return isFinite(v)?v:def;};
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
+
+for(let h=0;h<=24;h++){if(h<24)$('st').add(new Option(p2(h)+':00',h));if(h>0)$('en').add(new Option(p2(h)+':00',h));}
+
+/* billing month: renews at 0:00 on the chosen day; a day past the month's end means its last day */
+function renewAt(y,m,rd){const last=new Date(y,m+1,0).getDate();return new Date(y,m,Math.min(rd,last),0,0,0,0);}
+function period(now,rd){const d=new Date(now);let r=renewAt(d.getFullYear(),d.getMonth(),rd);if(+r<=now)r=renewAt(d.getFullYear(),d.getMonth()+1,rd);return{PS:+renewAt(r.getFullYear(),r.getMonth()-1,rd),R:+r};}
+
+function sampleState(now){const P=period(now,1),fr=(now-P.PS)/(P.R-P.PS);
+  return{used:Math.round(20*fr*1.2*10)/10,cap:20,rday:1,days:[1,1,1,1,1,1,1],start:7,end:24,auto:true,burn:0.7,src:'sample'};}
+function sampleLog(now,s){const u=s.used;return [[.3,.22],[.6,.63],[.85,.86]].map(x=>({t:s.PS+(now-s.PS)*x[0],W:u*x[1]/s.cap*100}));}
+function apply(st){
+  $('cap').value=st.cap;$('wr').max=st.cap;$('w').value=st.used;$('wr').value=st.used;$('rday').value=st.rday;
+  for(let i=0;i<7;i++)$('d'+i).checked=!!st.days[i];
+  $('st').value=st.start;$('en').value=st.end;$('auto').checked=!!st.auto;$('burn').value=st.burn;
+}
+let src='sample',newMonth=false,log=[];
+function loadLog(){try{const a=JSON.parse(localStorage.getItem(LOGKEY)||'[]');log=Array.isArray(a)?a.filter(e=>e&&isFinite(e.t)&&isFinite(e.G)):[];}catch(e){log=[];}}
+function saveLog(){const cut=Date.now()-100*DAY;log=log.filter(e=>e.t>=cut).sort((a,b)=>a.t-b.t).slice(-2000);try{localStorage.setItem(LOGKEY,JSON.stringify(log));}catch(e){}}
+function record(){if(src!=='user')return;const now=Date.now(),e={t:now,G:clamp(num('w',0),0,num('cap',20))},last=log[log.length-1],prev=log[log.length-2],d0=+dayStart(now);
+  // merge quick re-entries, but keep the day's first reading: it anchors today's stop line
+  if(last&&now>=last.t&&now-last.t<5*6e4&&last.t>=d0&&prev&&prev.t>=d0)log[log.length-1]=e;else log.push(e);saveLog();}
+function load(){
+  const now=Date.now();let st=null;
+  try{const raw=localStorage.getItem(KEY);if(raw)st=JSON.parse(raw);}catch(e){st=null;}
+  if(!st||!Array.isArray(st.days)||st.src!=='user')st=sampleState(now);
+  else if(isFinite(st.at)&&st.at<period(now,st.rday||1).PS){st.used=0;newMonth=true;}
+  src=st.src;apply(st);
+}
+function read(){
+  const now=Date.now();
+  let start=+$('st').value,end=+$('en').value;if(end<=start){end=Math.min(24,start+1);$('en').value=end;}
+  const days=[];for(let i=0;i<7;i++)days.push($('d'+i).checked);
+  const anyDay=days.some(Boolean),c=Math.max(0.1,num('cap',20)),rday=clamp(Math.round(num('rday',1)),1,31),P=period(now,rday);
+  const used=clamp(num('w',0),0,c);
+  return{used,cap:c,rday,W:used/c*100,R:P.R,PS:P.PS,days:anyDay?days:[true,true,true,true,true,true,true],anyDay,start,end,
+    auto:$('auto').checked,burn:Math.max(0,num('burn',0))/c*100};
+}
+function save(){
+  const st={used:num('w',0),cap:num('cap',20),rday:num('rday',1),days:[0,1,2,3,4,5,6].map(i=>$('d'+i).checked?1:0),start:+$('st').value,end:+$('en').value,auto:$('auto').checked,burn:num('burn',0),src,at:Date.now()};
+  try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}
+}
+
+/* ---------- charts ---------- */
+const charts=new Map();
+function dayTicks(x0,x1,maxN){const out=[];for(let d=addDays(dayStart(x0),1);+d<=x1;d=addDays(d,1))out.push(+d);const k=Math.max(1,Math.ceil(out.length/Math.max(1,maxN)));return out.filter((_,i)=>i%k===0);}
+function lineChart(host,cfg){
+  charts.set(host,cfg);host.textContent='';
+  const w=Math.max(240,Math.floor(host.clientWidth||600)),h=cfg.h||250,m={l:42,r:16,t:22,b:28},pw=w-m.l-m.r,ph=h-m.t-m.b;
+  const X=t=>m.l+(t-cfg.x0)/(cfg.x1-cfg.x0)*pw,Y=v=>m.t+ph-(v/cfg.yMax)*ph,f=n=>n.toFixed(1);
+  let s='<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" role="img" tabindex="0" aria-label="'+cfg.label+'">';
+  s+='<rect x="0" y="0" width="'+w+'" height="'+h+'" fill="none"/>';
+  for(const v of cfg.yTicks){s+='<line class="grid" x1="'+m.l+'" x2="'+(w-m.r)+'" y1="'+f(Y(v))+'" y2="'+f(Y(v))+'"/><text class="tick" x="'+(m.l-8)+'" y="'+f(Y(v)+4)+'" text-anchor="end">'+cfg.yFmt(v)+'</text>';}
+  s+='<line class="axis" x1="'+m.l+'" x2="'+(w-m.r)+'" y1="'+f(Y(0))+'" y2="'+f(Y(0))+'"/>';
+  for(const t of dayTicks(cfg.x0,cfg.x1,Math.floor(pw/62))){const x=X(t);if(x>w-m.r-18)continue;s+='<line class="axis" x1="'+f(x)+'" x2="'+f(x)+'" y1="'+f(Y(0))+'" y2="'+f(Y(0)+4)+'"/><text class="tick" x="'+f(x)+'" y="'+(h-8)+'" text-anchor="middle">'+md(t)+'</text>';}
+  for(const v of (cfg.vlines||[])){if(v.t<cfg.x0||v.t>cfg.x1)continue;const x=X(v.t),end=x>w-90;s+='<line class="vl" x1="'+f(x)+'" x2="'+f(x)+'" y1="'+(m.t-6)+'" y2="'+f(Y(0))+'"/><text class="vt" x="'+f(x+(end?-5:5))+'" y="'+(m.t-10)+'" text-anchor="'+(end?'end':'start')+'">'+v.label+'</text>';}
+  for(const se of cfg.series){for(const part of se.parts){if(part.pts.length<2)continue;let d='';part.pts.forEach((p,i)=>{d+=(i?'L':'M')+f(X(p[0]))+' '+f(Y(Math.min(cfg.yMax,p[1])));});
+      if(part.area){const a=part.pts;s+='<path d="'+d+'L'+f(X(a[a.length-1][0]))+' '+f(Y(0))+'L'+f(X(a[0][0]))+' '+f(Y(0))+'Z" fill="'+se.color+'" fill-opacity=".1" stroke="none"/>';}
+      s+='<path d="'+d+'" fill="none" stroke="'+se.color+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"'+(part.dash?' stroke-dasharray="2 5"':'')+(part.faint?' stroke-opacity=".4"':'')+'/>';}
+    let px=-99;for(const q of (se.dots||[])){const x=X(q[0]);if(x-px<7)continue;px=x;s+='<circle cx="'+f(x)+'" cy="'+f(Y(Math.min(cfg.yMax,q[1])))+'" r="3.5" fill="'+se.color+'" stroke="var(--surface)" stroke-width="1.5"/>';}}
+  for(const k of (cfg.marks||[])){if(k.t<cfg.x0||k.t>cfg.x1)continue;const x=X(k.t),y=Y(Math.min(cfg.yMax,k.v)),end=x>m.l+pw*0.55,up=y>m.t+26;
+    s+='<circle cx="'+f(x)+'" cy="'+f(y)+'" r="5" fill="'+k.color+'" stroke="var(--surface)" stroke-width="2"/><text class="ml" x="'+f(x+(end?-9:9))+'" y="'+f(y+(k.below||!up?17:-9))+'" text-anchor="'+(end?'end':'start')+'">'+k.label+'</text>';}
+  s+='<line class="cross" x1="0" x2="0" y1="'+m.t+'" y2="'+f(Y(0))+'" visibility="hidden"/></svg>';
+  host.insertAdjacentHTML('beforeend',s);
+  const svg=host.firstChild,cross=svg.querySelector('.cross'),tip=el('div','tip');tip.hidden=true;host.appendChild(tip);
+  let cur=null;
+  const show=t=>{t=clamp(Math.round(t/cfg.snap)*cfg.snap,cfg.x0,cfg.x1);cur=t;const x=X(t);cross.setAttribute('x1',x);cross.setAttribute('x2',x);cross.setAttribute('visibility','visible');
+    tip.textContent='';tip.appendChild(el('span','th',dt(t)));let n=0;
+    for(const se of cfg.series){const v=se.at(t);if(v==null||!isFinite(v))continue;n++;const r=el('span','tr');const k=el('i','key');k.style.setProperty('--k',se.color);r.appendChild(k);r.appendChild(el('b',null,cfg.tipFmt(v)));r.appendChild(el('span',null,se.name));tip.appendChild(r);}
+    tip.hidden=!n;const tw=tip.offsetWidth||160;tip.style.left=Math.round(x+14+tw>w?Math.max(0,x-14-tw):x+14)+'px';};
+  const hide=()=>{cross.setAttribute('visibility','hidden');tip.hidden=true;};
+  svg.addEventListener('pointermove',e=>{const r=svg.getBoundingClientRect();show(cfg.x0+(e.clientX-r.left-m.l)/pw*(cfg.x1-cfg.x0));});
+  svg.addEventListener('pointerleave',hide);
+  svg.addEventListener('focus',()=>show(cur??(cfg.focusT??cfg.x0)));
+  svg.addEventListener('blur',hide);
+  svg.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();show((cur??cfg.x0)+(e.key==='ArrowRight'?1:-1)*cfg.snap*(e.shiftKey?6:1));}});
+}
+function niceMax(v){if(!(v>0))return{max:1,ticks:[0,1]};const steps=[.5,1,2,5,10,20,25,50,100,200];let st=steps.find(x=>v/x<=4)||steps[steps.length-1];const max=Math.ceil(v/st)*st;const ticks=[];for(let x=0;x<=max+1e-9;x+=st)ticks.push(x);return{max,ticks};}
+function sample(fn,a,b,step,extra){const pts=[];const ts=[];for(let t=a;t<b;t+=step)ts.push(t);ts.push(b);(extra||[]).forEach(x=>{if(x>a&&x<b)ts.push(x);});ts.sort((x,y)=>x-y);for(const t of ts){const v=fn(t);if(v!=null)pts.push([t,v]);}return pts;}
+
+/* ---------- render ---------- */
+function tiles(host,items){host.textContent='';for(const it of items){const d=el('div','tile');d.appendChild(el('dt',null,it.k));d.appendChild(el('dd','v num',it.v));if(it.n)d.appendChild(el('dd','n',it.n));host.appendChild(d);}}
+function flag(node,p,html){node.textContent='';html.forEach(x=>node.appendChild(typeof x==='string'?document.createTextNode(x):x));node.style.left=p+'%';node.style.transform=p<18?'translateX(-2px)':p>82?'translateX(calc(-100% + 2px))':'translateX(-50%)';}
+
+function render(){
+  const now=Date.now(),s=read();cap=s.cap;
+  const L=src==='user'?log.map(e=>({t:e.t,W:e.G/cap*100})):src==='sample'?sampleLog(now,s):[];
+  const M=compute(now,s,L);
+  const tag=$('sampleTag');tag.hidden=src==='user';tag.textContent='サンプル値で表示中。自分の使った量と月のデータ量を入れてください';
+  // input side-effects
+  $('wr').max=cap;
+  $('rAt').textContent='次の更新は '+md(M.R)+' 0:00(あと '+dur((M.R-now)/H)+')。月末より後の日を選ぶと、その月の末日で計算します。';
+  const un=$('usedNote');un.hidden=!newMonth;un.textContent='更新日を過ぎたので、使った量を 0 に戻しました。';
+  const dn=$('dayNote');dn.hidden=s.anyDay;dn.textContent='曜日が1つも選ばれていないので、毎日使う前提で計算しています。';
+  $('burn').disabled=s.auto;if(s.auto)$('burn').value=G(M.rate*M.perDay);
+  $('scMid').textContent=gbs(cap/2);$('scMax').textContent=gbs(cap)+'GB';
+
+  // hero
+  const f=M.focus,isToday=f.today&&!M.noActive,B=t=>el('b',null,t);
+  $('heroEyebrow').textContent=isToday?'今日の配分':M.noActive?'更新日までの配分':dayName(f.date,now)+'の配分';
+  $('heroLead').textContent=isToday?'今日はあと':M.noActive?'更新日までに':dayName(f.date,now)+'は';
+  $('heroNum').firstChild.nodeValue=G(M.budget);
+  const sub=$('heroSub');sub.textContent='';
+  if(M.left<=0){sub.append('今月のデータ量を使い切っています。次の更新は ',B(md(M.R)),' です。');}
+  else if(M.noActive){sub.append('次の更新(',B(md(M.R)),')まで、選んだ利用時間帯がありません。残りは使い切って構いません。');}
+  else if(!isToday){sub.append('今日の利用時間帯は終わっています。',dayName(f.date,now),'は使った量が ',B(G(M.stopAt)+'GB'),' になるまで使えます。');}
+  else if(M.over>0){sub.append('今日の目安(',B(G(M.stopAt)+'GB'),')を ',B(G(M.over)+'GB'),' 超えています。超えた分は、明日からの配分を減らして調整しています。');}
+  else{sub.append('今月使った量が ',B(G(M.stopAt)+'GB'),' になったら今日は終わり。この線は今日の始まりの値で決まるので、使っても動きません。');
+    const nx=M.days.find(x=>!x.today&&x.hours>0.05);if(M.todayRemain<1&&nx)sub.append(' 今日の利用時間帯は残りわずかです。',dayName(nx.date,now),'は ',B('+'+G(nx.pct)+'GB'),'(',G(nx.cum),'GB まで)使えます。');}
+  const pill=$('pacePill');let tone='ok',pt='ペース通り';
+  if(M.left<=0){tone='crit';pt='今月のデータ量を使い切り';}
+  else if(M.depletionAt){const early=activeHours(M.depletionAt,M.R,M.c);tone=early>M.perDay?'crit':'warn';pt='このままだと '+rel(M.depletionAt,now)+' ごろ使い切る';}
+  else if(M.delta<-5){tone='good';pt='余裕あり(持続可能ペースより '+G(-M.delta)+'GB 少ない)';}
+  pill.dataset.tone=tone;pill.textContent=pt;
+  $('track').style.setProperty('--mfill',M.W>=90?'var(--crit)':M.W>=75?'var(--warn)':'var(--s1)');
+  $('fill').style.width=M.W+'%';$('mkStop').style.left=M.stopAt+'%';$('mkIdeal').style.left=M.ideal+'%';
+  flag($('flagStop'),M.stopAt,[(isToday?'今日はここまで ':'次の停止線 '),B(G(M.stopAt)+'GB')]);
+  flag($('flagIdeal'),M.ideal,['持続可能ペース ',B(G(M.ideal)+'GB')]);
+  $('meter').setAttribute('aria-label','今月の使用量 '+G(M.W)+'GB / '+gbs(cap)+'GB。今日の停止線 '+G(M.stopAt)+'GB、持続可能ペース '+G(M.ideal)+'GB');
+  const activeDays=M.days.filter(d=>d.hours>0.05).length;
+  tiles($('tiles'),[
+    {k:'今月の残り',v:G(M.left)+'GB',n:'使った量 '+G(M.W)+' / '+gbs(cap)+'GB'},
+    {k:'更新日まで',v:dur((M.R-now)/H),n:md(M.R)+' / 利用日はあと'+activeDays+'日'},
+    {k:'消費ペース',v:G(M.rate*M.perDay)+'GB / 日',n:s.auto?'今月の実績から算出':'手入力の値'},
+    {k:'使い切る見込み',v:M.left<=0?'使い切り済み':M.depletionAt?rel(M.depletionAt,now):'使い切らない',n:M.depletionAt?'更新の '+dur((M.R-M.depletionAt)/H)+' 前':'更新日の予測 '+G(Math.min(100,M.projRaw))+'GB'}]);
+
+  // pace chart
+  const fn=M.fns;
+  $('paceText').textContent=(M.depletionAt?'いまの使用量は持続可能ペースより '+G(Math.abs(M.delta))+'GB '+(M.delta>=0?'多く':'少なく')+'、このまま進むと '+dt(M.depletionAt)+' ごろ使い切ります。おすすめ配分の線に沿えば、更新日ちょうどで使い切れます。'
+    :'いまの使用量は持続可能ペースより '+G(Math.abs(M.delta))+'GB '+(M.delta>=0?'多い':'少ない')+'ものの、このペースなら更新日まで使い切りません。更新日の予測は '+G(Math.min(100,M.projRaw))+'GB です。');
+  const marks=[{t:now,v:M.W,label:'いま '+G(M.W)+'GB',color:'var(--s2)',below:M.W>80}];
+  if(M.depletionAt)marks.push({t:M.depletionAt,v:100,label:'使い切り '+md(M.depletionAt)+' '+hm(M.depletionAt),color:'var(--s2)',below:true});
+  lineChart($('chPace'),{label:'今月の使用量の進み方。持続可能ペース、実績と予測、おすすめ配分の3本',x0:M.WS,x1:M.R,yMax:100,yTicks:[0,25,50,75,100],yFmt:v=>gbs(v/100*cap)+(v===100?'GB':''),tipFmt:v=>G(v)+'GB',snap:H,focusT:now,h:260,
+    series:[
+      {name:'持続可能ペース',color:'var(--ref)',at:fn.sustain,parts:[{pts:sample(fn.sustain,M.WS,M.R,H)}]},
+      {name:'実績と予測',color:'var(--s2)',at:t=>t<=now?fn.actual(t):fn.proj(t),dots:M.recs,
+        parts:[{pts:sample(fn.actual,M.WS,M.firstRec,H),faint:true},{pts:M.recs.length?M.trail:[]},{pts:sample(fn.proj,now,M.R,H,M.depletionAt?[M.depletionAt]:[]),dash:true}]},
+      {name:'おすすめ配分',color:'var(--s1)',at:fn.rec,parts:[{pts:sample(fn.rec,now,M.R,H)}]}],
+    marks});
+  $('paceCap').textContent=M.recs.length?'●は記録した時点('+M.recs.length+'件)で、その間を結んだ実線が実際に使ったペースです。最初の記録より前は薄い線の推定、いまより先は点線の予測です。':'まだ今月の記録がないので、いままでの線は均等に使ったと仮定した推定(薄い線)です。使った量を入れるたびに記録され、実際のペースが実線で出ます。点線は予測です。';
+  renderLog(now);
+  const tb=$('tbPace');tb.textContent='';
+  const hr=tb.insertRow();['日の終わり','持続可能ペース','実績と予測','おすすめ配分'].forEach(x=>hr.appendChild(el('th',null,x)));
+  for(let d=dayStart(M.WS);+d<M.R;d=addDays(d,1)){const t=Math.min(M.R,+addDays(d,1));const row=tb.insertRow();const a=t<=now?fn.actual(t):fn.proj(t),rc=fn.rec(t);
+    [md(+d),G(fn.sustain(t))+'GB',G(a)+'GB'+(t>now?'(予測)':t<=M.firstRec?'(推定)':''),rc==null?'':G(rc)+'GB'].forEach(x=>row.appendChild(el('td',null,x)));}
+
+  // the next 7 days
+  const week=M.days.slice(0,7),bars=$('bars');bars.textContent='';const mx=Math.max(1e-6,...week.map(d=>d.pct));
+  for(const d of week){const b=el('div','bar'+(d.date===f.date&&!M.noActive?' today':''));b.tabIndex=0;
+    b.title=md(d.date)+':'+G(d.pct)+'GB 使える(利用時間 '+dur(d.hours)+')。終わりの使用量 '+G(d.cum)+'GB';
+    b.appendChild(el('span','bv',d.hours>0.05?'+'+G(d.pct):'休み'));const c=el('div','col'),i=el('i');i.style.height=(d.pct/mx*100)+'%';if(!(d.hours>0.05))i.hidden=true;c.appendChild(i);b.appendChild(c);
+    const dd=new Date(d.date);b.appendChild(el('span','bd',d.today?'今日':WD[dd.getDay()]));b.appendChild(el('span','bt',G(d.cum)+'GB'));bars.appendChild(b);}
+}
+
+function renderLog(now){
+  const rows=(src==='user'?log:[]).slice().sort((a,b)=>b.t-a.t),tb=$('tbLog');tb.textContent='';
+  $('logSum').textContent='記録した値('+rows.length+'件)';$('logClear').hidden=!rows.length;
+  if(!$('logT').value)$('logT').value=toIn(now);
+  if(!rows.length)return;
+  const hr=tb.insertRow();['日時','使った量',''].forEach(x=>hr.appendChild(el('th',null,x)));
+  for(const e of rows.slice(0,300)){const row=tb.insertRow();[dt(e.t),gbs(e.G)+'GB'].forEach(x=>row.appendChild(el('td',null,x)));
+    const td=el('td'),b=el('button','ghost sm','削除');b.type='button';b.dataset.t=e.t;b.setAttribute('aria-label',dt(e.t)+' の記録を削除');td.appendChild(b);row.appendChild(td);}
+}
+
+/* ---------- wiring ---------- */
+load();loadLog();
+const form=$('form');
+form.addEventListener('submit',e=>e.preventDefault());
+form.addEventListener('input',e=>{
+  const id=e.target.id;
+  if(id==='wr')$('w').value=$('wr').value;
+  if(id==='w')$('wr').value=clamp(num('w',0),0,num('cap',20));
+  if(id==='cap')$('wr').max=Math.max(0.1,num('cap',20));
+  if(id==='w'||id==='wr')newMonth=false;
+  if(id==='auto'&&!$('auto').checked)$('burn').value=$('burn').value||0.7;
+  src='user';save();render();});
+form.addEventListener('change',e=>{if(e.target.id==='w'||e.target.id==='wr'){record();render();}});
+$('tbLog').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;const t=+b.dataset.t;log=log.filter(x=>x.t!==t);saveLog();render();});
+$('logAdd').addEventListener('click',()=>{const t=+new Date($('logT').value),g=parseFloat($('logW').value),msg=$('logMsg'),c=num('cap',20);
+  if(!isFinite(t)||!isFinite(g)||g<0||g>c||t>Date.now()){msg.hidden=false;msg.textContent='いまより前の日時と、0〜'+gbs(c)+'GB の使った量を入れてください。';return;}
+  msg.hidden=true;if(src!=='user'){src='user';save();}log.push({t,G:g});saveLog();$('logW').value='';render();});
+let clearArm=0;$('logClear').addEventListener('click',()=>{const b=$('logClear');if(Date.now()-clearArm<4000){log=[];saveLog();clearArm=0;b.textContent='記録をすべて消す';render();}
+  else{clearArm=Date.now();b.textContent='もう一度押すとすべて消えます';setTimeout(()=>{if(clearArm){clearArm=0;b.textContent='記録をすべて消す';}},4000);}});
+$('toSample').addEventListener('click',()=>{src='sample';newMonth=false;apply(sampleState(Date.now()));save();render();});
+render();
+let rw=0;new ResizeObserver(()=>{const w=$('chPace').clientWidth;if(w&&w!==rw){rw=w;charts.forEach((cfg,host)=>{if(host.clientWidth)lineChart(host,cfg);});}}).observe($('chPace'));
+setInterval(render,60000);
+})();
+</script>
+</body>
+</html>
