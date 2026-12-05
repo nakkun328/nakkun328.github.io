@@ -174,6 +174,16 @@ th,td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--grid);whit
 th{font-weight:500;color:var(--ink-2);font-size:12px}
 th:first-child,td:first-child{text-align:left}
 
+/* no-data days calendar */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .wd{font-size:11px;color:var(--muted);text-align:center;font-family:var(--mono)}
+.cal button{font:inherit;font-size:13px;font-variant-numeric:tabular-nums;padding:5px 0;border-radius:6px;border:1px solid var(--axis);background:var(--field);color:var(--ink);cursor:pointer;line-height:1.25;min-width:0}
+.cal button small{display:block;font-size:9px;color:var(--muted);line-height:1}
+.cal button.today{border-color:var(--s1);border-width:2px;padding:4px 0}
+.cal button.wkoff{color:var(--muted);background:var(--plane);border-style:dashed}
+.cal button[aria-pressed="true"]{background:var(--s2);border-color:var(--s2);color:#fff}
+.cal button[aria-pressed="true"] small{color:#fff}
+.cal button:disabled{cursor:default;opacity:.45}
 /* day bars */
 .bars{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;align-items:end}
 .bar{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:4px 0;border-radius:6px}
@@ -278,6 +288,12 @@ th:first-child,td:first-child{text-align:left}
           <p class="note alert" id="dayNote" hidden></p>
         </div>
         <div class="f">
+          <span class="lab" id="calLab">ギガを使わない日</span>
+          <p class="note">カレンダーの日付をタップすると「使わない日」になり、その日は配分から外します。もう一度タップで戻ります。</p>
+          <div class="cal" id="cal" role="group" aria-labelledby="calLab"></div>
+          <p class="note" id="calNote"></p>
+        </div>
+        <div class="f">
           <span class="lab" id="hLab">使う時間帯</span>
           <div class="row" role="group" aria-labelledby="hLab"><select id="st" aria-label="開始時刻"></select><span class="unit">から</span><select id="en" aria-label="終了時刻"></select><span class="unit">まで</span></div>
         </div>
@@ -334,7 +350,7 @@ th:first-child,td:first-child{text-align:left}
         </div>
         <div class="panel">
           <dl class="facts">
-            <div><dt>今日の配分</dt><dd>今日の始まりの使用量(前日最後の記録、なければ今日最初の記録)から、残りのデータ量を次の更新日までの利用時間(選んだ曜日と時間帯)で割って今日の分を決めます。今日使っても今日の停止線は動かず、使いすぎた分は明日以降の配分から引きます。</dd></div>
+            <div><dt>今日の配分</dt><dd>今日の始まりの使用量(前日最後の記録、なければ今日最初の記録)から、残りのデータ量を次の更新日までの利用時間(選んだ曜日と時間帯、使わない日を除く)で割って今日の分を決めます。今日使っても今日の停止線は動かず、使いすぎた分は明日以降の配分から引きます。</dd></div>
             <div><dt>消費ペース</dt><dd>今月の更新日からいままでの利用時間で使った量を割った値です。手入力に切り替えると、その値で予測します。</dd></div>
             <div><dt>記録と実績の線</dt><dd>使った量を入れるたびに時刻と一緒に記録し、記録した点を結んだ線を実際のペースとして描きます。更新日を過ぎて最初に開いたときは、使った量を 0 に戻します。</dd></div>
             <div><dt>計算に入れていないもの</dt><dd>Wi-Fi での通信、速度制限後の低速通信、使い放題のアプリなど、データ量に数えられない通信は含めていません。</dd></div>
@@ -352,13 +368,15 @@ th:first-child,td:first-child{text-align:left}
 /*CORE*/
 const H=36e5,DAY=864e5,WEEK=7*DAY,DT=15*6e4;
 function dayStart(t){const x=new Date(t);x.setHours(0,0,0,0);return x;}
+const dkey=d=>{d=new Date(d);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+const useDay=(d,c)=>!!c.days[d.getDay()]&&!(c.off&&c.off.has(dkey(d)));
 function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
-function activeHours(a,b,c){a=+a;b=+b;if(!(b>a))return 0;let sum=0;for(let d=dayStart(a);+d<b;d=addDays(d,1)){if(!c.days[d.getDay()])continue;const lo=Math.max(a,+d+c.start*H),hi=Math.min(b,+d+c.end*H);if(hi>lo)sum+=hi-lo;}return sum/H;}
-function advanceActive(a,hrs,c){a=+a;let d=dayStart(a);for(let n=0;n<120;n++,d=addDays(d,1)){if(!c.days[d.getDay()])continue;const lo=Math.max(a,+d+c.start*H),hi=+d+c.end*H;if(hi<=lo)continue;const len=(hi-lo)/H;if(hrs<=len)return lo+hrs*H;hrs-=len;}return null;}
-function isActive(t,c){const d=new Date(t);if(!c.days[d.getDay()])return false;const h=(t-dayStart(t))/H;return h>=c.start&&h<c.end;}
+function activeHours(a,b,c){a=+a;b=+b;if(!(b>a))return 0;let sum=0;for(let d=dayStart(a);+d<b;d=addDays(d,1)){if(!useDay(d,c))continue;const lo=Math.max(a,+d+c.start*H),hi=Math.min(b,+d+c.end*H);if(hi>lo)sum+=hi-lo;}return sum/H;}
+function advanceActive(a,hrs,c){a=+a;let d=dayStart(a);for(let n=0;n<120;n++,d=addDays(d,1)){if(!useDay(d,c))continue;const lo=Math.max(a,+d+c.start*H),hi=+d+c.end*H;if(hi<=lo)continue;const len=(hi-lo)/H;if(hrs<=len)return lo+hrs*H;hrs-=len;}return null;}
+function isActive(t,c){const d=new Date(t);if(!useDay(d,c))return false;const h=(t-dayStart(t))/H;return h>=c.start&&h<c.end;}
 
 function compute(now,s,log){
-  now=+now;const c={days:s.days,start:s.start,end:s.end};
+  now=+now;const c={days:s.days,start:s.start,end:s.end,off:s.off};
   // the billing month: from the last renewal (WS) to the next one (R)
   const R=+s.R,WS=+s.PS,AH=(a,b)=>activeHours(a,b,c);
   const total=AH(WS,R),elapsed=AH(WS,now),remain=AH(now,R);
@@ -423,6 +441,9 @@ const num=(id,def)=>{const v=parseFloat($(id).value);return isFinite(v)?v:def;};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const MODEKEY='giga-meter-mode-v1',r2=v=>Math.round(v*100)/100;
 let mode='used';try{if(localStorage.getItem(MODEKEY)==='rem')mode='rem';}catch(e){}
+const OFFKEY='giga-meter-off-v1';let offDays=new Set();
+try{const a=JSON.parse(localStorage.getItem(OFFKEY)||'[]');if(Array.isArray(a))offDays=new Set(a.filter(x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)));}catch(e){}
+function saveOff(){const cut=dkey(Date.now()-100*DAY);offDays=new Set([...offDays].filter(k=>k>=cut));try{localStorage.setItem(OFFKEY,JSON.stringify([...offDays].sort()));}catch(e){}}
 function capNow(){return Math.max(0.1,num('cap',20));}
 function syncRem(){const c=capNow(),r=r2(c-clamp(num('w',0),0,c));$('rem').value=r;$('remr').max=c;$('remr').value=r;}
 function setUsedFromRem(rv){const c=capNow(),u=r2(c-clamp(rv,0,c));$('w').value=u;$('wr').value=u;}
@@ -464,7 +485,7 @@ function read(){
   const anyDay=days.some(Boolean),c=Math.max(0.1,num('cap',20)),rday=clamp(Math.round(num('rday',1)),1,31),P=period(now,rday);
   const used=clamp(num('w',0),0,c);
   return{used,cap:c,rday,W:used/c*100,R:P.R,PS:P.PS,days:anyDay?days:[true,true,true,true,true,true,true],anyDay,start,end,
-    auto:$('auto').checked,burn:Math.max(0,num('burn',0))/c*100};
+    auto:$('auto').checked,burn:Math.max(0,num('burn',0))/c*100,off:offDays};
 }
 function save(){
   const st={used:num('w',0),cap:num('cap',20),rday:num('rday',1),days:[0,1,2,3,4,5,6].map(i=>$('d'+i).checked?1:0),start:+$('st').value,end:+$('en').value,auto:$('auto').checked,burn:num('burn',0),src,at:Date.now()};
@@ -523,6 +544,7 @@ function render(){
   const un=$('usedNote');un.hidden=!newMonth;un.textContent='更新日を過ぎたので、使った量を 0 に戻しました。';
   $('remNote').textContent='使った量に直すと '+gbs(s.used)+'GB / '+gbs(cap)+'GB です。';
   const dn=$('dayNote');dn.hidden=s.anyDay;dn.textContent='曜日が1つも選ばれていないので、毎日使う前提で計算しています。';
+  renderCal(now,s);
   $('burn').disabled=s.auto;if(s.auto)$('burn').value=G(M.rate*M.perDay);
   $('scMid').textContent=gbs(cap/2);$('scMax').textContent=gbs(cap)+'GB';
 
@@ -583,6 +605,22 @@ function render(){
     const dd=new Date(d.date);b.appendChild(el('span','bd',d.today?'今日':WD[dd.getDay()]));b.appendChild(el('span','bt',G(d.cum)+'GB'));bars.appendChild(b);}
 }
 
+function renderCal(now,s){
+  const host=$('cal'),fk=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.k:null;host.textContent='';
+  ['月','火','水','木','金','土','日'].forEach(w=>host.appendChild(el('span','wd',w)));
+  const first=dayStart(s.PS),t0=+dayStart(now);for(let i=0;i<(first.getDay()+6)%7;i++)host.appendChild(el('span'));
+  let nOff=0;
+  for(let d=first;+d<s.R;d=addDays(d,1)){const k=dkey(d),b=el('button');b.type='button';b.dataset.k=k;
+    const isOff=offDays.has(k),wk=!s.days[d.getDay()],past=+d<t0;
+    if(d.getDate()===1||+d===+first)b.appendChild(el('small',null,(d.getMonth()+1)+'月'));b.appendChild(document.createTextNode(String(d.getDate())));
+    b.setAttribute('aria-pressed',isOff?'true':'false');b.setAttribute('aria-label',md(+d)+(isOff?' 使わない日':wk?' 使わない曜日':' 使う日'));
+    if(+d===t0)b.classList.add('today');if(wk&&!isOff)b.classList.add('wkoff');
+    if(past||(wk&&!isOff))b.disabled=true;
+    if(isOff&&+d>=t0)nOff++;host.appendChild(b);}
+  if(fk){const f=host.querySelector('button[data-k="'+fk+'"]');if(f&&!f.disabled)f.focus();}
+  $('calNote').textContent=nOff?'これから '+nOff+' 日を使わない日にしています。その日の分は、ほかの日に振り分けます。':'点線の日は、上で外した曜日です。過ぎた日は変えられません。';
+}
+
 function renderLog(now){
   const rows=(src==='user'?log:[]).slice().sort((a,b)=>b.t-a.t),tb=$('tbLog');tb.textContent='';
   $('logSum').textContent='記録した値('+rows.length+'件)';$('logClear').hidden=!rows.length;
@@ -610,6 +648,7 @@ form.addEventListener('input',e=>{
   if(id==='auto'&&!$('auto').checked)$('burn').value=$('burn').value||0.7;
   src='user';save();render();});
 form.addEventListener('change',e=>{if(['w','wr','rem','remr'].includes(e.target.id)){record();render();}});
+$('cal').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b||b.disabled)return;const k=b.dataset.k;if(offDays.has(k))offDays.delete(k);else offDays.add(k);saveOff();render();});
 $('tbLog').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;const t=+b.dataset.t;log=log.filter(x=>x.t!==t);saveLog();render();});
 $('logAdd').addEventListener('click',()=>{const t=+new Date($('logT').value),c=num('cap',20),gv=parseFloat($('logW').value),g=mode==='rem'?r2(c-gv):gv,msg=$('logMsg');
   if(!isFinite(t)||!isFinite(g)||g<0||g>c||t>Date.now()){msg.hidden=false;msg.textContent='いまより前の日時と、0〜'+gbs(c)+'GB の'+(mode==='rem'?'残りの量':'使った量')+'を入れてください。';return;}
