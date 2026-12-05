@@ -114,7 +114,14 @@ input[type=datetime-local]{width:100%}
 input:disabled{color:var(--muted);background:var(--plane)}
 input[type=range]{flex:1 1 120px;min-width:0;accent-color:var(--accent-fill)}
 .unit{font-size:13px;color:var(--ink-2)}
-#w{width:6em}
+#w,#rem{width:6em}
+.seg{display:inline-flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden;align-self:flex-start}
+.seg label{position:relative;display:block;cursor:pointer}
+.seg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.seg span{display:block;font-size:13px;font-weight:500;padding:5px 14px;color:var(--ink-2);background:var(--field)}
+.seg label+label span{border-left:1px solid var(--axis)}
+.seg input:checked+span{background:var(--accent-fill);color:var(--on-accent)}
+.seg input:focus-visible+span{outline:2px solid var(--s1);outline-offset:-2px}
 #cap,#rday{width:4.6em}
 /* facts */
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
@@ -219,16 +226,28 @@ th:first-child,td:first-child{text-align:left}
     <form class="inputs" id="form" autocomplete="off">
       <div>
         <h2>いまの数値</h2>
-        <p class="hint">スマホやキャリアのアプリで見られる「今月の使用量」を入れます。入力はこのブラウザにだけ保存されます。</p>
+        <p class="hint">スマホやキャリアのアプリで見られる「今月の使用量」か「残りのデータ量」を入れます。入力はこのブラウザにだけ保存されます。</p>
       </div>
 
       <fieldset>
         <legend>今月のデータ量</legend>
         <div class="f">
+          <span class="lab" id="modeLab">入れる値</span>
+          <div class="seg" role="radiogroup" aria-labelledby="modeLab">
+            <label><input type="radio" name="mode" id="mUsed" value="used" checked><span>使った量</span></label>
+            <label><input type="radio" name="mode" id="mRem" value="rem"><span>残りの量</span></label>
+          </div>
+        </div>
+        <div class="f" id="fUsed">
           <label for="w">今月使った量</label>
           <div class="row"><input type="number" id="w" min="0" step="0.01" inputmode="decimal"><span class="unit">GB</span><input type="range" id="wr" min="0" max="20" step="0.1" aria-label="今月使った量"></div>
-          <p class="note alert" id="usedNote" hidden></p>
         </div>
+        <div class="f" id="fRem" hidden>
+          <label for="rem">今月の残りの量</label>
+          <div class="row"><input type="number" id="rem" min="0" step="0.01" inputmode="decimal"><span class="unit">GB</span><input type="range" id="remr" min="0" max="20" step="0.1" aria-label="今月の残りの量"></div>
+          <p class="note" id="remNote"></p>
+        </div>
+        <p class="note alert" id="usedNote" hidden></p>
         <div class="f">
           <label for="cap">月のデータ量</label>
           <div class="row"><input type="number" id="cap" min="0.1" step="1" inputmode="decimal"><span class="unit">GB</span></div>
@@ -294,7 +313,7 @@ th:first-child,td:first-child{text-align:left}
             <div class="row logadd">
               <label class="unit" for="logT">過去の値を追加</label>
               <input type="datetime-local" id="logT">
-              <input type="number" id="logW" min="0" step="0.01" inputmode="decimal" aria-label="使った量"><span class="unit">GB</span>
+              <input type="number" id="logW" min="0" step="0.01" inputmode="decimal" aria-label="使った量"><span class="unit" id="logWU">GB(使った量)</span>
               <button type="button" class="ghost sm" id="logAdd">追加</button>
             </div>
             <p class="note alert" id="logMsg" hidden></p>
@@ -402,6 +421,13 @@ function dur(h){if(!(h>0))return '0分';const m=Math.round(h*60);if(m<60)return 
 const toIn=t=>{const d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes());};
 const num=(id,def)=>{const v=parseFloat($(id).value);return isFinite(v)?v:def;};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const MODEKEY='giga-meter-mode-v1',r2=v=>Math.round(v*100)/100;
+let mode='used';try{if(localStorage.getItem(MODEKEY)==='rem')mode='rem';}catch(e){}
+function capNow(){return Math.max(0.1,num('cap',20));}
+function syncRem(){const c=capNow(),r=r2(c-clamp(num('w',0),0,c));$('rem').value=r;$('remr').max=c;$('remr').value=r;}
+function setUsedFromRem(rv){const c=capNow(),u=r2(c-clamp(rv,0,c));$('w').value=u;$('wr').value=u;}
+function showMode(){const rem=mode==='rem';$('mUsed').checked=!rem;$('mRem').checked=rem;$('fUsed').hidden=rem;$('fRem').hidden=!rem;
+  $('logW').setAttribute('aria-label',rem?'残りの量':'使った量');$('logWU').textContent=rem?'GB(残りの量)':'GB(使った量)';}
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
 
 for(let h=0;h<=24;h++){if(h<24)$('st').add(new Option(p2(h)+':00',h));if(h>0)$('en').add(new Option(p2(h)+':00',h));}
@@ -490,11 +516,12 @@ function render(){
   const now=Date.now(),s=read();cap=s.cap;
   const L=src==='user'?log.map(e=>({t:e.t,W:e.G/cap*100})):src==='sample'?sampleLog(now,s):[];
   const M=compute(now,s,L);
-  const tag=$('sampleTag');tag.hidden=src==='user';tag.textContent='サンプル値で表示中。自分の使った量と月のデータ量を入れてください';
+  const tag=$('sampleTag');tag.hidden=src==='user';tag.textContent='サンプル値で表示中。自分の使った量(または残りの量)と月のデータ量を入れてください';
   // input side-effects
   $('wr').max=cap;
   $('rAt').textContent='次の更新は '+md(M.R)+' 0:00(あと '+dur((M.R-now)/H)+')。月末より後の日を選ぶと、その月の末日で計算します。';
   const un=$('usedNote');un.hidden=!newMonth;un.textContent='更新日を過ぎたので、使った量を 0 に戻しました。';
+  $('remNote').textContent='使った量に直すと '+gbs(s.used)+'GB / '+gbs(cap)+'GB です。';
   const dn=$('dayNote');dn.hidden=s.anyDay;dn.textContent='曜日が1つも選ばれていないので、毎日使う前提で計算しています。';
   $('burn').disabled=s.auto;if(s.auto)$('burn').value=G(M.rate*M.perDay);
   $('scMid').textContent=gbs(cap/2);$('scMax').textContent=gbs(cap)+'GB';
@@ -567,25 +594,29 @@ function renderLog(now){
 }
 
 /* ---------- wiring ---------- */
-load();loadLog();
+load();loadLog();syncRem();showMode();
 const form=$('form');
 form.addEventListener('submit',e=>e.preventDefault());
 form.addEventListener('input',e=>{
   const id=e.target.id;
+  if(e.target.name==='mode'){mode=$('mRem').checked?'rem':'used';try{localStorage.setItem(MODEKEY,mode);}catch(e){}syncRem();showMode();render();return;}
   if(id==='wr')$('w').value=$('wr').value;
   if(id==='w')$('wr').value=clamp(num('w',0),0,num('cap',20));
-  if(id==='cap')$('wr').max=Math.max(0.1,num('cap',20));
-  if(id==='w'||id==='wr')newMonth=false;
+  if(id==='remr'){$('rem').value=$('remr').value;setUsedFromRem(num('remr',0));}
+  if(id==='rem'){$('remr').value=clamp(num('rem',0),0,capNow());setUsedFromRem(num('rem',0));}
+  if(id==='cap'){$('wr').max=capNow();$('remr').max=capNow();if(mode==='rem')setUsedFromRem(num('rem',0));}
+  if(id!=='rem'&&id!=='remr')syncRem();
+  if(id==='w'||id==='wr'||id==='rem'||id==='remr')newMonth=false;
   if(id==='auto'&&!$('auto').checked)$('burn').value=$('burn').value||0.7;
   src='user';save();render();});
-form.addEventListener('change',e=>{if(e.target.id==='w'||e.target.id==='wr'){record();render();}});
+form.addEventListener('change',e=>{if(['w','wr','rem','remr'].includes(e.target.id)){record();render();}});
 $('tbLog').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;const t=+b.dataset.t;log=log.filter(x=>x.t!==t);saveLog();render();});
-$('logAdd').addEventListener('click',()=>{const t=+new Date($('logT').value),g=parseFloat($('logW').value),msg=$('logMsg'),c=num('cap',20);
-  if(!isFinite(t)||!isFinite(g)||g<0||g>c||t>Date.now()){msg.hidden=false;msg.textContent='いまより前の日時と、0〜'+gbs(c)+'GB の使った量を入れてください。';return;}
+$('logAdd').addEventListener('click',()=>{const t=+new Date($('logT').value),c=num('cap',20),gv=parseFloat($('logW').value),g=mode==='rem'?r2(c-gv):gv,msg=$('logMsg');
+  if(!isFinite(t)||!isFinite(g)||g<0||g>c||t>Date.now()){msg.hidden=false;msg.textContent='いまより前の日時と、0〜'+gbs(c)+'GB の'+(mode==='rem'?'残りの量':'使った量')+'を入れてください。';return;}
   msg.hidden=true;if(src!=='user'){src='user';save();}log.push({t,G:g});saveLog();$('logW').value='';render();});
 let clearArm=0;$('logClear').addEventListener('click',()=>{const b=$('logClear');if(Date.now()-clearArm<4000){log=[];saveLog();clearArm=0;b.textContent='記録をすべて消す';render();}
   else{clearArm=Date.now();b.textContent='もう一度押すとすべて消えます';setTimeout(()=>{if(clearArm){clearArm=0;b.textContent='記録をすべて消す';}},4000);}});
-$('toSample').addEventListener('click',()=>{src='sample';newMonth=false;apply(sampleState(Date.now()));save();render();});
+$('toSample').addEventListener('click',()=>{src='sample';newMonth=false;apply(sampleState(Date.now()));syncRem();save();render();});
 render();
 let rw=0;new ResizeObserver(()=>{const w=$('chPace').clientWidth;if(w&&w!==rw){rw=w;charts.forEach((cfg,host)=>{if(host.clientWidth)lineChart(host,cfg);});}}).observe($('chPace'));
 setInterval(render,60000);
