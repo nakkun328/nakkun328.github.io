@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2学期期末 ホーム</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1f2328;--sub:#6b6f76;--line:#e3e1da;--acc:#4f46e5;--warn:#c0392b;--warnbg:#fbeaea;--ok:#1f8a4c;--okbg:#e6f4ec;--soft:#efeee9}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--card:#22252a;--ink:#e8e8e6;--sub:#9aa0a6;--line:#33373d;--acc:#8b85ff;--warn:#f08074;--warnbg:#3a2224;--ok:#5fd08e;--okbg:#1d3328;--soft:#2a2d33}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.55}
+a{color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:24px 16px 60px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:24px;margin:0}
+.today{color:var(--sub);font-size:14px}
+.count{font-size:15px}
+.count b{font-size:30px;color:var(--acc);margin:0 2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font-size:14px;color:var(--sub);margin:0 0 10px;font-weight:600}
+.top{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin-bottom:14px}
+@media (max-width:760px){.top{grid-template-columns:1fr}}
+.days{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media (max-width:520px){.days{grid-template-columns:1fr 1fr}}
+.day{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px}
+.day.next{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.day.past{opacity:.45}
+.day b{display:block;font-size:14px;margin-bottom:2px}
+.day div{white-space:nowrap}
+.day span{color:var(--sub);font-variant-numeric:tabular-nums;margin-right:4px}
+.dl{list-style:none;margin:0;padding:0;font-size:14px}
+.dl li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.dl li:last-child{border:0}
+.dl .left{color:var(--sub);white-space:nowrap}
+.dl li.urgent .left{color:var(--warn);font-weight:700}
+.dl li.done{opacity:.45;text-decoration:line-through}
+.tracker{display:flex;align-items:center;gap:16px;text-decoration:none;margin-bottom:14px}
+.tracker .big{font-size:18px;font-weight:700}
+.tracker .go{margin-left:auto;background:var(--acc);color:#fff;border-radius:10px;padding:10px 16px;font-weight:600;white-space:nowrap}
+.bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;flex:1;min-width:120px}
+.bar>div{height:100%;background:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.sub{display:flex;flex-direction:column;gap:8px}
+.sub .hd{display:flex;align-items:baseline;gap:8px}
+.sub .nm{font-size:17px;font-weight:700}
+.sub .when{font-size:12px;color:var(--sub);margin-left:auto;white-space:nowrap}
+.sub .when.soon{color:var(--warn);font-weight:700}
+.prog{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub)}
+.prog .bar{height:6px}
+.links{display:flex;flex-wrap:wrap;gap:6px}
+.links a{font-size:13px;text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:4px 9px;background:var(--card)}
+.links a:hover{border-color:var(--acc)}
+.links a.tool{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.links a.tool small{font-weight:400;opacity:.85;margin-left:4px}
+.none{font-size:12px;color:var(--warn)}
+.hint{font-size:12px;color:var(--sub);margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>2学期期末 ホーム</h1><div class="today" id="today"></div></div>
+  <div class="count" id="count"></div>
+</header>
+
+
+<div class="top">
+  <div class="card">
+    <h2>試験日程</h2>
+    <div class="days" id="days"></div>
+  </div>
+  <div class="card">
+    <h2>提出物の締切</h2>
+    <ul class="dl" id="dl"></ul>
+  </div>
+</div>
+
+<div class="grid" id="grid"></div>
+<p class="hint">クイズの％は、そのクイズで○×を付けた問題の正答率（このブラウザに保存された記録）。</p>
+</div>
+
+<script>
+const EXAMS=[
+  {d:'2026-12-10',l:'12/10（木）',s:[['8:40','GENBUN'],['9:50','KOUMIN'],['11:00','CHEM'],['12:10','KATEI']]},
+  {d:'2026-12-11',l:'12/11（金）',s:[['8:40','MATHA'],['9:50','ENG'],['11:00','HOKEN']]},
+  {d:'2026-12-12',l:'12/12（土）',s:[['8:40','GENKOKU'],['9:50','JOHO'],['11:00','RONRI']]},
+  {d:'2026-12-14',l:'12/14（月）',s:[['8:40','MATH1'],['9:50','GEO'],['11:00','REKISHI']]},
+];
+const DEADLINES=[
+  ['2026-12-04T08:30','数A ノート提出'],
+  ['2026-12-07T08:00','数I サクシード・提出物'],
+  ['2026-12-08T23:59','歴史 ノートチェック（2・4組）'],
+  ['2026-12-09T23:59','歴史 ノートチェック（1・8組）'],
+  ['2026-12-09T22:00','情報 提出物'],
+  ['2026-12-11T15:30','英コミュ ワークブック（12/11帰りHR）'],
+];
+// [キー, 表示名, ツール[[名前,パス,統計キー]], 資料[[名前,パス]]]
+const SUBJ=[
+  ['GENBUN','言語文化',[],[['範囲（国語）','国語_範囲.pdf']]],
+  ['KOUMIN','公共',[['一問一答','koukyo.html','koukyo_qa_stats_v1']],[['プリント','公共/公共_プリント.pdf'],['範囲','公共/公共_範囲.JPG']]],
+  ['CHEM','化学基礎',[],[['板書','化学/化学_板書.pdf'],['セミナー範囲','化学/化学_セミナー範囲.jpg']]],
+  ['KATEI','家庭基礎',[['期末対策クイズ','../4-2kateika/quiz.html'],['プリントまとめ','../4-2kateika/prints.html'],['赤文字まとめ','../4-2kateika/matome.html']],[['範囲','家庭科/家庭科_範囲.pdf'],['食の表示','家庭科/26_食の安全No1_食の表示.pdf'],['添加物','家庭科/26_食の安全No2_添加物.pdf'],['食中毒','家庭科/26_食の安全No3食中毒.pdf'],['契約','家庭科/26_消費生活１_契約.pdf'],['クレジット','家庭科/26_消費生活２_クレジット.pdf'],['悪質商法','家庭科/26_消費生活3_くらしに潜む悪質商法.pdf'],['家計・リスク管理','家庭科/26_消費生活4_家計のマネージメント・リスク管理.pdf'],['調理実習','家庭科/第2回鶏肉のトマト煮・みかん入り牛乳かん.pdf']]],
+  ['MATHA','数A',[],[['範囲','数A/数A_範囲.pdf'],['課題','数A/数A_課題.pdf'],['平面ベクトル演習','数A/数A_平面ベクトル_演習プリント.pdf'],['空間ベクトル演習','数A/数A_空間ベクトル_演習プリント.pdf']]],
+  ['ENG','英コミュ',[['LEAP 記述テスト','leap.html','leap_qa_stats_v1']],[['範囲','英コミュ/英コミュ_範囲.jpg']]],
+  ['HOKEN','保健',[],[]],
+  ['GENKOKU','現代の国語',[],[['範囲（国語）','国語_範囲.pdf'],['『人間失格』','現国_読書課題『人間失格』太宰治.pdf']]],
+  ['JOHO','情報',[['一問一答','joho.html','joho_qa_stats_v1']],[['範囲まとめ','情報/情報_範囲まとめ.pdf'],['プリント','情報/情報_プリント.pdf']]],
+  ['RONRI','論理表現',[['期末クイズ','ronpyou.html','ronpyo_quiz_stats_v1']],[['範囲まとめ','論理表現/論理表現_範囲まとめ.pdf'],['Scramble 問題','論理表現/Scramble_2学期_全範囲復習_問題.pdf'],['Scramble 解答','論理表現/Scramble_2学期_全範囲復習_解答.pdf'],['VOCABULARY','論理表現/VOCABULARY確認シート_L15-L19.pdf'],['例文暗唱','論理表現/例文暗唱シート_L15-L19.pdf'],['範囲（学校）','論理表現/高１論理表現２学期期末考査試験範囲.pdf']]],
+  ['MATH1','数I',[],[['範囲','数I/数I_範囲.pdf'],['課題','数I/数I_課題.pdf']]],
+  ['GEO','地学基礎',[],[['範囲','地学_範囲.png']]],
+  ['REKISHI','歴史総合',[['一問一答','rekishi.html','rekishi_qa_stats_v1']],[['ノート','歴史/歴史_ノート(戦時体制まで).pdf'],['範囲','歴史/歴史_範囲.png']]],
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const href=p=>p.split('/').map(encodeURIComponent).join('/');
+const ls=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const now=new Date();
+const day0=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
+const W='日月火水木金土';
+$('today').textContent=`今日：${now.getMonth()+1}/${now.getDate()}（${W[now.getDay()]}）`;
+const first=day0('2026-12-10T00:00'),last=day0('2026-12-14T00:00'),t0=day0(now);
+const dd=Math.round((first-t0)/864e5);
+$('count').innerHTML=dd>0?`期末初日まで あと<b>${dd}</b>日`:(t0<=last?'<b>期末考査中</b>':'期末おつかれさま');
+
+// 試験日程
+const examOf={};EXAMS.forEach(e=>e.s.forEach(([t,k])=>examOf[k]={d:e.d,l:e.l,t}));
+const NAME=Object.fromEntries(SUBJ.map(s=>[s[0],s[1]]));
+const nextDay=EXAMS.find(e=>day0(e.d+'T00:00')>=t0);
+$('days').innerHTML=EXAMS.map(e=>{const past=day0(e.d+'T00:00')<t0;
+  return `<div class="day ${past?'past':''} ${e===nextDay?'next':''}"><b>${e.l}</b>${e.s.map(([t,k])=>`<div><span>${t}</span>${NAME[k]}</div>`).join('')}</div>`}).join('');
+
+// 締切
+$('dl').innerHTML=DEADLINES.map(([d,t])=>({d:new Date(d),t})).sort((a,b)=>a.d-b.d).map(x=>{
+  const h=(x.d-now)/36e5,done=h<0;
+  const left=done?'済':h<24?`あと${Math.max(1,Math.round(h))}時間`:`あと${Math.ceil((day0(x.d)-t0)/864e5)}日`;
+  const md=`${x.d.getMonth()+1}/${x.d.getDate()}`;
+  return `<li class="${done?'done':''} ${!done&&h<48?'urgent':''}"><span>${md}　${esc(x.t)}</span><span class="left">${left}</span></li>`}).join('');
+
+let PROG={};
+
+// クイズの正答率
+function acc(key){const s=ls(key);if(!s)return '';let ok=0,n=0,c=0;
+  Object.values(s).forEach(v=>{if(v&&typeof v==='object'&&'ok' in v){ok+=v.ok;n+=v.ok+(v.ng||0);c++}});
+  return n?`${Math.round(ok/n*100)}%・${c}問`:''}
+
+// 科目カード（試験が早い順）
+const order=k=>{const e=examOf[k];return e?e.d+e.t.padStart(5,'0'):'9'};
+$('grid').innerHTML=SUBJ.slice().sort((a,b)=>order(a[0]).localeCompare(order(b[0]))).map(([k,n,tools,docs])=>{
+  const e=examOf[k];const days=e?Math.round((day0(e.d+'T00:00')-t0)/864e5):null;
+  const when=e?`${e.l} ${e.t}${days>0?`（あと${days}日）`:days===0?'（今日）':''}`:'';
+  const p=PROG[k];
+  const prog=p&&p.t?`<div class="prog"><div class="bar"><div style="width:${Math.round(p.d/p.t*100)}%"></div></div>${p.d}/${p.t}</div>`:'';
+  const tl=tools.map(([tn,path,key])=>{const a=key?acc(key):'';return `<a class="tool" href="${href(path)}">${esc(tn)}${a?`<small>${a}</small>`:''}</a>`}).join('');
+  const dl=[].map(([dn,path])=>`<a href="${href(path)}">${esc(dn)}</a>`).join('');
+  return `<div class="card sub"><div class="hd"><span class="nm">${esc(n)}</span><span class="when ${days!==null&&days<=1&&days>=0?'soon':''}">${when}</span></div>${prog}
+    ${tl||dl?`<div class="links">${tl}${dl}</div>`:''}${k==='HOKEN'?'<div class="none">範囲がまだ入っていない</div>':''}</div>`}).join('');
+</script>
+</body>
+</html>

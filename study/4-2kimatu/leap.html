@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LEAP 記述テスト（Part 2 No.7〜9）</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1f2328;--sub:#6b6f76;--line:#e3e1da;--acc:#b0452f;--ok:#1f8a4c;--okbg:#e6f4ec;--ng:#c0392b;--ngbg:#fbeaea;--red:#d8262f;--sheet:#d61e28}
+@media (prefers-color-scheme:dark){:root{--bg:#17191c;--card:#22252a;--ink:#e8e8e6;--sub:#9aa0a6;--line:#33373d;--ok:#5fd08e;--okbg:#1d3328;--ng:#f08074;--ngbg:#3a2224;--red:#ff6b6b;--sheet:#be1e28}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.6}
+.wrap{max-width:760px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:22px;margin:0 0 4px}
+.lead{color:var(--sub);font-size:14px;margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 10px;color:var(--sub);font-weight:600}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:520px){.cats{grid-template-columns:1fr}}
+.cat{display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:14px;user-select:none}
+.cat input{accent-color:var(--acc);width:18px;height:18px;flex:none}
+.cat small{margin-left:auto;color:var(--sub);white-space:nowrap}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 16px;cursor:pointer}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.okb{background:var(--okbg);border-color:var(--ok);font-weight:600}
+button.ngb{background:var(--ngbg);border-color:var(--ng);font-weight:600}
+button.sm{padding:4px 10px;font-size:13px;border-radius:8px}
+select{font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media (max-width:520px){.modes{grid-template-columns:1fr 1fr}}
+.mode{border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer;text-align:center;font-size:14px;user-select:none}
+.mode input{display:none}
+.mode b{display:block;font-size:15px}
+.mode span{font-size:12px;color:var(--sub)}
+.mode:has(input:checked){border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+label.r{font-size:14px;display:inline-flex;gap:4px;align-items:center;margin-right:10px}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:14px}
+.bar>div{height:100%;background:var(--acc);transition:width .2s}
+.meta{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);margin-bottom:8px;gap:8px}
+.q{font-size:18px;font-weight:600;margin:4px 0 16px;white-space:pre-wrap}
+.ans{font-size:20px;font-weight:700;color:var(--acc);margin:6px 0}
+.note{border-left:3px solid var(--acc);padding:6px 12px;font-size:14px;background:var(--bg);border-radius:0 8px 8px 0;margin-top:8px}
+.opt{display:block;width:100%;text-align:left;margin-bottom:8px;padding:12px 14px;font-size:15px}
+.opt .k{display:inline-block;width:22px;color:var(--sub);font-weight:600}
+.opt.ok{background:var(--okbg);border-color:var(--ok)}
+.opt.ng{background:var(--ngbg);border-color:var(--ng)}
+input.txt{font:inherit;font-size:17px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.verdict{font-weight:700;font-size:18px;margin:10px 0 4px}
+.verdict.ok{color:var(--ok)}.verdict.ng{color:var(--ng)}
+.big{font-size:40px;font-weight:800;margin:4px 0}
+.wl{font-size:14px;margin:0;padding-left:18px}
+.wl li{margin-bottom:8px}
+.wl b{color:var(--acc)}
+.hint{font-size:12px;color:var(--sub)}
+.hidden{display:none!important}
+details summary{cursor:pointer;font-size:14px;color:var(--sub)}
+kbd{border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+/* 赤シート */
+.rs-top{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0}
+.rs h3{font-size:14px;color:var(--sub);margin:18px 0 6px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.rs-item{padding:10px 0;border-bottom:1px dashed var(--line)}
+.rs-q{font-size:15px}
+.rs-a{display:inline-block;margin-top:4px;font-weight:700;color:var(--red);position:relative;cursor:pointer;padding:0 4px;border-radius:4px;min-width:4em}
+.rs-a::after{content:"";position:absolute;inset:-2px -4px;background:var(--sheet);border-radius:4px;transition:opacity .15s}
+.rs-a.open::after{opacity:0}
+.rs-n{font-size:12px;color:var(--sub);margin-left:6px}
+.rs-j{display:inline-flex;gap:6px;margin-left:8px;vertical-align:middle}
+.rs-item.done-ok .rs-q::before{content:"○ ";color:var(--ok);font-weight:700}
+.ss h3{font-size:15px;margin:22px 0 6px;padding-bottom:4px;border-bottom:2px solid var(--line);display:flex;gap:8px;align-items:baseline}
+.ss h3:first-child{margin-top:4px}
+.ss ul{margin:0;padding-left:20px}
+.ss li{margin:8px 0;font-size:15.5px;line-height:1.9}
+.ra{color:var(--red);font-weight:700;cursor:pointer;border-radius:3px;padding:0 2px;transition:background .12s}
+.ss.on .ra{background:var(--sheet);color:var(--sheet)}
+.ss.on .ra.open{background:transparent;color:var(--red)}
+.rs-cnt{font-size:13px;color:var(--sub)}
+.doc{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto}
+.doc-top{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.doc-top b{font-size:15px;margin-right:auto}
+.doc-top select{max-width:60vw}
+.doc-body{max-width:1100px;margin:0 auto;padding:12px}
+.doc-body figure{margin:0 0 18px}
+.doc-body img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;display:block}
+.doc-body figcaption{font-size:12px;color:var(--sub);margin-top:4px}
+.doc-body figure.hl img{box-shadow:0 0 0 3px var(--acc)}
+a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;white-space:nowrap}
+.rs-item.done-ng .rs-q::before{content:"× ";color:var(--ng);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>LEAP 記述テスト（Part 2 No.7〜9）</h1>
+<p class="lead">日本語と頭文字のヒントを見て英単語を打つ。大文字小文字・空白は無視。4択・一問一答・赤シートも使える。</p>
+
+<div id="setup">
+  <div class="card">
+    <h2>モード</h2>
+    <div class="modes">
+      <label class="mode"><input type="radio" name="mode" value="flash" checked><b>一問一答</b><span>頭で答えて○×</span></label>
+      <label class="mode"><input type="radio" name="mode" value="mc"><b>4択</b><span>選んで自動採点</span></label>
+      <label class="mode"><input type="radio" name="mode" value="write"><b>記述</b><span>入力して自動採点</span></label>
+      <label class="mode"><input type="radio" name="mode" value="sheet"><b>赤シート</b><span>一覧で答えを隠す</span></label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>範囲（％＝正答率）</h2>
+    <div class="cats" id="cats"></div>
+    <div class="row"><button id="all">全部</button><button id="none">全部外す</button></div>
+  </div>
+  <div class="card">
+    <h2>出し方</h2>
+    <label class="r"><input type="radio" name="ord" value="weak" checked>苦手順（正答率が低い順）</label>
+    <label class="r"><input type="radio" name="ord" value="rand">ランダム</label>
+    <label class="r"><input type="radio" name="ord" value="seq">プリント順</label>
+    <div class="row">問題数 <select id="num"><option>10</option><option selected>20</option><option>30</option><option value="999">全部</option></select><span class="hint">（赤シートは選んだ範囲を全部表示）</span></div>
+    <div class="row"><button class="primary" id="start">スタート</button><span class="hint" id="cnt"></span></div>
+  </div>
+  <div class="card">
+    <details><summary>苦手リスト（正答率が低い順・上位30）</summary><ol class="wl" id="weak" style="margin-top:10px"></ol></details>
+    <div class="row"><button id="reset">記録をリセット</button><button id="docOpen" class="hidden">📄 プリントを見る</button></div>
+  </div>
+</div>
+
+<div id="play" class="hidden">
+  <div class="card">
+    <div class="bar"><div id="pb"></div></div>
+    <div class="meta"><span id="pos"></span><span id="qcat"></span><span id="qst"></span></div>
+    <div class="q" id="qt"></div>
+    <!-- 一問一答 -->
+    <div id="flash">
+      <div id="back" class="hidden"><div class="ans" id="qa"></div></div>
+      <div class="row" id="b1"><button class="primary" id="show">答えを見る <kbd>Space</kbd></button></div>
+      <div class="row hidden" id="b2"><button class="okb" id="ok">○ 言えた <kbd>J</kbd></button><button class="ngb" id="ng">× 言えなかった <kbd>F</kbd></button></div>
+    </div>
+    <!-- 4択 -->
+    <div id="mc" class="hidden"><div id="opts"></div></div>
+    <!-- 記述 -->
+    <div id="write" class="hidden">
+      <input class="txt" id="inp" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="答えを入力して Enter">
+      <div class="row" id="w1"><button class="primary" id="wsend">答え合わせ <kbd>Enter</kbd></button><button id="wpass">わからない</button></div>
+      <div id="wres" class="hidden">
+        <div class="verdict" id="wv"></div>
+        <div>正解：<span class="ans" id="wa"></span></div>
+      </div>
+    </div>
+    <div class="note hidden" id="qn"></div>
+    <div class="row hidden" id="pgrow" style="margin-top:8px"><a class="pg" id="pglink"></a></div>
+    <div class="row hidden" id="nextrow"><button class="primary" id="next">次へ <kbd>Enter</kbd></button><button id="fix" class="hidden">○にする（表記ゆれ）</button></div>
+    <div class="row"><button id="quit">やめる</button></div>
+  </div>
+</div>
+
+<div id="sheet" class="hidden">
+  <div class="rs-top">
+    <div class="row" style="margin-top:0"><button id="rsToggle" class="primary">赤シート ON</button><button id="rsAll">全部めくる</button><button id="rsHide">全部隠す</button><button id="rsBack">最初に戻る</button><span class="rs-cnt" id="rsCnt"></span></div><div class="hint" id="rsHint"></div>
+  </div>
+  <div class="card rs" id="rsList"></div>
+</div>
+
+<div id="res" class="hidden">
+  <div class="card">
+    <h2>結果</h2>
+    <div class="big" id="score"></div>
+    <ol class="wl" id="miss"></ol>
+    <div class="row"><button class="primary" id="again">×だけもう一回</button><button id="home">最初に戻る</button></div>
+  </div>
+</div>
+</div>
+<div class="doc hidden" id="doc">
+  <div class="doc-top"><b id="docTitle">プリント</b><select id="docSel"></select><button id="docClose" class="primary">閉じる</button></div>
+  <div class="doc-body" id="docBody"></div>
+</div>
+<script>
+const Q=[{"c": "No.8（636〜669）", "q": "〜を埋める（b〜）［636］", "a": "bury", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜を遂行する、〜を演じる（p〜）［637］", "a": "perform", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜を採用する（a〜）［638］", "a": "adopt", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "（〜から）逃れる、逃亡（e〜）［639］", "a": "escape", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜をまき散らす、（群衆などが）散る（s〜）［640］", "a": "scatter", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜を折る（f〜）［641］", "a": "fold", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜を掛ける（h〜）［642］", "a": "hang", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜を解放する、発売（r〜）［643］", "a": "release", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜を打つ、（考えが人）に思い浮かぶ（s〜）［644］", "a": "strike", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜を打つ、〜に勝つ（b〜）［645］", "a": "beat", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "（攻撃や危害から）〜を守る、保護する（p〜）［646］", "a": "protect", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜を（ねじ）曲げる、ねん挫する（t〜）［647］", "a": "twist", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜をサボる、抜かす（s〜）［648］", "a": "skip", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜をさらす（e〜）［649］", "a": "expose", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "（液体など）を混ぜる（s〜r）［650］", "a": "stir", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜を振る、震える（s〜）［651］", "a": "shake", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜を磨く（p〜）［652］", "a": "polish", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜に出席する、通う（a〜）［653］", "a": "attend", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜をまねる（i〜）［654］", "a": "imitate", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜を行う（c〜）［655］", "a": "conduct", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "苦闘する、もがく（s〜e）［656］", "a": "struggle", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "焼ける（b〜）［657］", "a": "burn", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "ごまかす、カンニングをする（c〜）［658］", "a": "cheat", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "（〜に）参加する（p〜e）［659］", "a": "participate", "n": "participate in 〜", "p": 0}, {"c": "No.8（636〜669）", "q": "存在する［自動詞］（e〜）［660］", "a": "exist", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "生じる（a〜e）［661］", "a": "arise", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "（偶然に）生じる（o〜）［662］", "a": "occur", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "（事件などに）巻き込まれる（be -ed in で）（i〜）［663］", "a": "involve（involved）", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜を必要とする（r〜）［664］", "a": "require", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "（〜に）対応する［（〜と）同等の］人［物、事］（c〜t）［665］", "a": "counterpart", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "到来（a〜t）［666］", "a": "advent", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "〜を維持する（m〜n）［667］", "a": "maintain", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "（時間的に）続く（l〜）［668］", "a": "last", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "持続する、残る（p〜t）［669］", "a": "persist", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "埋葬（「〜を埋める」の名詞形）（b〜）［636α］", "a": "burial", "n": "bury の名詞形", "p": 0}, {"c": "No.8（636〜669）", "q": "遂行、演技、演奏、実績（p〜e）［637α］", "a": "performance", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "採用、養子縁組（a〜n）［638α］", "a": "adoption", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "（攻撃や危害から）保護（p〜n）［646α］", "a": "protection", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "参加（p〜n）［659α］", "a": "participation", "n": "", "p": 0}, {"c": "No.8（636〜669）", "q": "存在、生存、生活（e〜e）［660α］", "a": "existence", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "〜を検査する、詳しく調べる（e〜・7字）［670］", "a": "examine", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "〜を得る、増す（g〜）［671］", "a": "gain", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "〜を習得する（a〜）［673］", "a": "acquire", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "論理的な（l〜l）［675］", "a": "logical", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "奨学金（s〜p）［676］", "a": "scholarship", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "指示、指図（i〜・11字）［677］", "a": "instruction", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "〜と結論を下す（c〜）［679］", "a": "conclude", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "〜を区別する（d〜h）［680］", "a": "distinguish", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "〜を分類する（c〜・8字）［681］", "a": "classify", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "（考え・情報など）を整理する、体系立てる（o〜・8字）［683］", "a": "organize", "n": "organise も可", "p": 0}, {"c": "No.9（670〜720）", "q": "（知り合いなど）が誰だかわかる（r〜）［684］", "a": "recognize", "n": "recognise も可", "p": 0}, {"c": "No.9（670〜720）", "q": "〜と思い込む、決めつける（a〜）［686］", "a": "assume", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "（否定文で）気にする（c〜）［687］", "a": "care", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "気づいている（a〜）［690］", "a": "aware", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "意識している、気づいている（c〜）［691］", "a": "conscious", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "（〜に）関心を持っている、重視している（c〜）［692］", "a": "concerned", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "（A as B で）（A）を（Bと）みなす（r〜）［693］", "a": "regard", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "（〜が本当ではないのではないかと）疑う（d〜）［695］", "a": "doubt", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "〜を暗記する（m〜）［696］", "a": "memorize", "n": "memorise も可", "p": 0}, {"c": "No.9（670〜720）", "q": "（人、過ち）を許す（f〜）［697］", "a": "forgive", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "〜を当然のことと思う（take 〜 for —ed で）（g〜）［698］", "a": "granted（grant）", "n": "take 〜 for granted", "p": 0}, {"c": "No.9（670〜720）", "q": "〜を思い出す（r〜・6字）［699］", "a": "recall", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "（人生、世界などに対する）考え方（o〜k）［700］", "a": "outlook", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "（経験などで得られる）視点（p〜）［701］", "a": "perspective", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "（計画・希望など）を捨てる、放棄する（a〜・7字）［702］", "a": "abandon", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "（不要な人、物、事）を排除する（el〜）［703］", "a": "eliminate", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "（不要品）を処分する（get — of 〜で）（r〜）［704］", "a": "rid", "n": "get rid of 〜", "p": 0}, {"c": "No.9（670〜720）", "q": "〜を取り除く、取り去る（r〜・6字）［705］", "a": "remove", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "（石油などの）資源、（人、国の）財産 単数（r〜・8字）［706］", "a": "resource", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "（自然・環境などの）保護、保全（c〜・12字）［707］", "a": "conservation", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "（自然など）を保護する、（食品など）を保つ（p〜）［708］", "a": "preserve", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "災害（d〜）［709］", "a": "disaster", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "惑星（p〜）［710］", "a": "planet", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "水平線、地平線（h〜）［712］", "a": "horizon", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "（大気や地面などの）層（l〜）［713］", "a": "layer", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "作物（c〜・4字）［715］", "a": "crop", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "雑草、海草（w〜）［717］", "a": "weed", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "花粉（p〜）［718］", "a": "pollen", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "溺れ死ぬ（d〜）［719］", "a": "drown", "n": "", "p": 0}, {"c": "No.9（670〜720）", "q": "漏れる（l〜）［720］", "a": "leak", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "（with 〜）（〜を）扱う（d〜）［591］", "a": "deal", "n": "deal with 〜", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "〜を扱う（h〜）［592］", "a": "handle", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "〜を扱う、治療する（t〜）［593］", "a": "treat", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "（to 〜）（〜の）手がかり（c＿＿＿）［594］", "a": "clue", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "〜を制限する（r〜t）［595］", "a": "restrict", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "（数量、範囲）を制限する、制限（l〜t）［596］", "a": "limit", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "〜を禁じる（f〜）［597］", "a": "forbid", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "禁止、〜を禁止する（b〜）［598］", "a": "ban", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "（to do）〜するのを拒む（r〜）［599］", "a": "refuse", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "（A to do）（A）を説得して〜させる（p〜）［601］", "a": "persuade", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "（A of B）（A）に（Bを）確信させる（c〜）［602］", "a": "convince", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "〜を奮起させる、（ある感情や考えを）吹き込む（i〜）［603］", "a": "inspire", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "（A from doing）（A）が〜する気をそぐ（d〜）［604］", "a": "discourage", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "〜を促進する、昇進させる（p〜）［605］", "a": "promote", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "膨張する、〜を拡大する（e〜）［607］", "a": "expand", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "〜を延長する、伸びる（e〜）［608］", "a": "extend", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "〜を広くする、広がる（b〜）［609］", "a": "broaden", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "〜を広げる、蔓延（s〜）［610］", "a": "spread", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "（荷物など）を縛る、（ひもなど）を結ぶ（t〜）［611］", "a": "tie", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "（ボタンなど）を留める、（シートベルト）を締める（f〜）［612］", "a": "fasten", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "（A to B）（A）を（Bに）固定する（f＿＿）［613］", "a": "fix", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "（機械など）を設置する（i〜）［615］", "a": "install", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "（人・命令・規則など）に従う（o〜）［616］", "a": "obey", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "（in 〜）（活動に）従事する（e〜）［617］", "a": "engage", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "（〜に）ぶつかる、（〜に）偶然出会う（b〜p）［618］", "a": "bump", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "身をかがめる、〜を曲げる、（道の）カーブ（b〜）［619］", "a": "bend", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "抱きしめる、抱擁（h〜）［620］", "a": "hug", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "（at[on] 〜）（〜を）見つめる、視線、凝視（g〜）［622］", "a": "gaze", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "ちらりと見る、ちらりと見ること（g〜）［623］", "a": "glance", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "〜がちらりと見える、ちらりと見えること（g〜）［624］", "a": "glimpse", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "伸ばす、広がる、広がり（s〜）［625］", "a": "stretch", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "つまずく、（across[into] 〜）（〜に）偶然出会う（s〜）［626］", "a": "stumble", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "〜を（強く）押す、（the —）報道機関、出版（p〜）［627］", "a": "press", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "〜を（ずるずると）引きずる（d〜）［628］", "a": "drag", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "〜をひっかく、かく、ひっかき傷（s〜）［630］", "a": "scratch", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "おじぎする、おじぎ（b〜）［631］", "a": "bow", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "うなずく、（off）うたた寝する、うなずき、会釈（n〜）［632］", "a": "nod", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "ため息をつく、ため息（s〜）［633］", "a": "sigh", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "あくびをする、あくび（y〜）［634］", "a": "yawn", "n": "", "p": 0}, {"c": "No.7（591〜635・範囲外）", "q": "くしゃみをする（s〜e）［635］", "a": "sneeze", "n": "", "p": 0}];
+const LS='leap_qa_stats_v1';
+Q.forEach((q,i)=>q.id=i);
+const st={get(){try{return JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){return {}}},set(v){try{localStorage.setItem(LS,JSON.stringify(v))}catch(e){}}};
+let S=st.get();
+const SEED=["［601］", "［602］", "［597］", "［604］", "［617］", "［619］", "［626］", "［635］", "［636］", "［654］", "［655］", "［659］", "［669］", "［636α］", "［659α］", "［646α］", "［670］", "［673］", "［676］", "［683］", "［691］", "［698］", "［704］"],DEF='write';
+const DOC=[];
+const IMG=[];
+const SHEET=[];
+try{if(SEED.length&&!localStorage.getItem(LS+'_seeded')){Q.forEach(q=>{if(SEED.some(t=>q.q.includes(t))&&!S[key0(q)])S[key0(q)]={ok:0,ng:1,last:0}});st.set(S);localStorage.setItem(LS+'_seeded','1')}}catch(e){}
+function key0(q){return q.c+'|'+q.q}
+if(DEF){const r=document.querySelector('input[name=mode][value='+DEF+']');if(r)r.checked=true}
+const cats=[...new Set(Q.map(q=>q.c))];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const key=q=>q.c+'|'+q.q;
+const sc=q=>{const s=S[key(q)];return s?(s.ok+1)/(s.ok+s.ng+2):0.5};
+const stTxt=q=>{const s=S[key(q)];return s?`○${s.ok} ×${s.ng}`:'未挑戦'};
+function record(q,ok){const s=S[key(q)]||{ok:0,ng:0,last:0};ok?s.ok++:s.ng++;s.last=Date.now();S[key(q)]=s;st.set(S)}
+function unrecord(q){const s=S[key(q)];if(s&&s.ng>0){s.ng--;s.ok++;st.set(S)}}
+function catAcc(c){let ok=0,n=0;Q.filter(q=>q.c===c).forEach(q=>{const s=S[key(q)];if(s){ok+=s.ok;n+=s.ok+s.ng}});return n?Math.round(ok/n*100)+'%':'—'}
+const mode=()=>document.querySelector('input[name=mode]:checked').value;
+function drawCats(){
+  const prev=new Set([...document.querySelectorAll('#cats input:checked')].map(x=>x.value));
+  const first=!document.querySelector('#cats input');
+  $('cats').innerHTML=cats.map(c=>`<label class="cat"><input type="checkbox" value="${esc(c)}" ${first||prev.has(c)?'checked':''}>${esc(c)}<small>${Q.filter(q=>q.c===c).length}問・${catAcc(c)}</small></label>`).join('');
+  $('cats').onchange=count;count();
+  const w=Q.filter(q=>S[key(q)]).sort((a,b)=>sc(a)-sc(b)).slice(0,30);
+  $('weak').innerHTML=w.length?w.map(q=>`<li>${esc(q.q)}<br><b>${esc(q.a)}</b> <span class="hint">${stTxt(q)}</span>${q.p&&DOC.length?` <a class="pg" data-pg="${q.p}">p.${q.p}</a>`:''}</li>`).join(''):'<li class="hint">まだ記録なし</li>';
+}
+function pool(){const on=new Set([...document.querySelectorAll('#cats input:checked')].map(x=>x.value));return Q.filter(q=>on.has(q.c))}
+function count(){$('cnt').textContent=pool().length+'問から出題'}
+$('all').onclick=()=>{document.querySelectorAll('#cats input').forEach(x=>x.checked=true);count()};
+$('none').onclick=()=>{document.querySelectorAll('#cats input').forEach(x=>x.checked=false);count()};
+$('reset').onclick=()=>{if(confirm('記録を全部消す？')){S={};st.set(S);drawCats()}};
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function ordered(p){const ord=document.querySelector('input[name=ord]:checked').value;
+  if(ord==='rand')shuffle(p);else if(ord==='weak'){shuffle(p);p.sort((a,b)=>sc(a)-sc(b)||((S[key(a)]||{}).last||0)-((S[key(b)]||{}).last||0))}
+  return p}
+
+/* ---- 記述の採点 ---- */
+function norm(s){
+  s=String(s).normalize('NFKC').toLowerCase();
+  s=s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+  return s.replace(/[\s・･、，,。.．「」『』【】\[\]=＝〜~\-－―‐()（）\/／→:：]/g,'');
+}
+function variants(a){
+  const v=new Set([a]);
+  const noPar=a.replace(/（[^）]*）|\([^)]*\)/g,'');v.add(noPar);
+  (a.match(/（([^）]*)）|\(([^)]*)\)/g)||[]).forEach(m=>v.add(m.slice(1,-1)));
+  a.split(/[／\/]/).forEach(x=>{v.add(x);v.add(x.replace(/（[^）]*）/g,''))});
+  return [...v].map(norm).filter(x=>x.length);
+}
+function isRight(input,a){const n=norm(input);if(!n)return false;return variants(a).includes(n)}
+
+/* ---- 4択 ---- */
+function choices(q){
+  const same=shuffle(Q.filter(x=>x.c===q.c&&norm(x.a)!==norm(q.a)));
+  const other=shuffle(Q.filter(x=>x.c!==q.c&&norm(x.a)!==norm(q.a)));
+  const seen=new Set([norm(q.a)]),out=[q.a];
+  for(const x of same.concat(other)){if(out.length>=4)break;const n=norm(x.a);if(seen.has(n))continue;seen.add(n);out.push(x.a)}
+  return shuffle(out);
+}
+
+let L=[],k=0,miss=[],phase=0,cur=null,lastWrong=false;
+function start(list){L=list;k=0;miss=[];if(!L.length){alert('範囲を選んで');return}
+  ['setup','res','sheet'].forEach(id=>$(id).classList.add('hidden'));$('play').classList.remove('hidden');show()}
+$('start').onclick=()=>{
+  const p=ordered(pool());
+  if(mode()==='sheet'){openSheet(pool());return}
+  start(p.slice(0,+$('num').value));
+};
+function show(){
+  const q=cur=L[k];phase=0;lastWrong=false;
+  $('pb').style.width=(k/L.length*100)+'%';
+  $('pos').textContent=`${k+1} / ${L.length}`;$('qcat').textContent=q.c;$('qst').textContent=stTxt(q);
+  $('qt').textContent=q.q;$('qn').textContent=q.n||'';$('qn').classList.add('hidden');$('pgrow').classList.add('hidden');$('pglink').textContent=pgTxt(q);
+  $('nextrow').classList.add('hidden');$('fix').classList.add('hidden');
+  const m=mode();
+  $('flash').classList.toggle('hidden',m!=='flash');$('mc').classList.toggle('hidden',m!=='mc');$('write').classList.toggle('hidden',m!=='write');
+  if(m==='flash'){$('qa').textContent=q.a;$('back').classList.add('hidden');$('b1').classList.remove('hidden');$('b2').classList.add('hidden')}
+  if(m==='mc'){$('opts').innerHTML=choices(q).map((c,i)=>`<button class="opt" data-a="${esc(c)}"><span class="k">${i+1}</span>${esc(c)}</button>`).join('');
+    $('opts').querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(b))}
+  if(m==='write'){$('inp').value='';$('inp').disabled=false;$('w1').classList.remove('hidden');$('wres').classList.add('hidden');setTimeout(()=>$('inp').focus(),0)}
+}
+function after(ok){
+  record(cur,ok);if(!ok){miss.push(cur);lastWrong=true}
+  phase=1;$('qst').textContent=stTxt(cur);
+  if(cur.n)$('qn').classList.remove('hidden');if(cur.p&&DOC.length)$('pgrow').classList.remove('hidden');
+  if(mode()!=='flash'){$('nextrow').classList.remove('hidden');}
+}
+function next(){k++;k<L.length?show():finish()}
+/* 一問一答 */
+function reveal(){if(phase)return;$('back').classList.remove('hidden');$('b1').classList.add('hidden');$('b2').classList.remove('hidden');if(cur.n)$('qn').classList.remove('hidden');if(cur.p&&DOC.length)$('pgrow').classList.remove('hidden');phase=0.5}
+function judgeFlash(ok){if(phase!==0.5)return;record(cur,ok);if(!ok)miss.push(cur);next()}
+$('show').onclick=reveal;$('ok').onclick=()=>judgeFlash(true);$('ng').onclick=()=>judgeFlash(false);
+/* 4択 */
+function pick(b){if(phase)return;const ok=norm(b.dataset.a)===norm(cur.a);
+  $('opts').querySelectorAll('.opt').forEach(x=>{if(norm(x.dataset.a)===norm(cur.a))x.classList.add('ok');x.disabled=true});
+  if(!ok)b.classList.add('ng');after(ok)}
+/* 記述 */
+function send(pass){if(phase)return;const v=$('inp').value;const ok=!pass&&isRight(v,cur.a);
+  $('inp').disabled=true;$('w1').classList.add('hidden');$('wres').classList.remove('hidden');
+  $('wv').textContent=ok?'○ 正解':(pass?'— わからない':'× ちがう（入力：'+v+'）');$('wv').className='verdict '+(ok?'ok':'ng');
+  $('wa').textContent=cur.a;after(ok);if(!ok&&!pass&&v.trim())$('fix').classList.remove('hidden')}
+$('wsend').onclick=()=>send(false);$('wpass').onclick=()=>send(true);
+$('fix').onclick=()=>{unrecord(cur);miss=miss.filter(x=>x!==cur);$('wv').textContent='○ 正解（表記ゆれ）';$('wv').className='verdict ok';$('fix').classList.add('hidden');$('qst').textContent=stTxt(cur)};
+$('next').onclick=next;
+function finish(){
+  $('play').classList.add('hidden');$('res').classList.remove('hidden');
+  $('score').textContent=`${L.length-miss.length} / ${L.length}`;
+  $('miss').innerHTML=miss.map(q=>`<li>${esc(q.q)}<br><b>${esc(q.a)}</b> <span class="hint">${stTxt(q)}</span>${q.p&&DOC.length?` <a class="pg" data-pg="${q.p}">p.${q.p}</a>`:''}</li>`).join('')||'<li>全問○</li>';
+  $('again').classList.toggle('hidden',!miss.length);
+}
+$('again').onclick=()=>start(shuffle(miss.slice()));
+const home=()=>{['play','res','sheet'].forEach(id=>$(id).classList.add('hidden'));$('setup').classList.remove('hidden');drawCats();window.scrollTo(0,0)};
+$('home').onclick=home;$('quit').onclick=home;$('rsBack').onclick=home;
+
+/* ---- 赤シート ---- */
+function openSentence(){
+  const on=new Set([...document.querySelectorAll('#cats input:checked')].map(x=>x.value));
+  const secs=SHEET.filter(x=>on.has(x.c));
+  if(!secs.length){alert('範囲を選んで');return}
+  $('setup').classList.add('hidden');$('sheet').classList.remove('hidden');
+  $('rsHint').textContent='赤い帯をタップすると答えがめくれる。もう一度タップで隠れる。';
+  let h='',last='';
+  secs.forEach(x=>{
+    if(x.c!==last){if(last)h+='</ul>';h+=`<h3>${esc(x.c)}${x.p&&DOC.length?` <a class="pg" data-pg="${x.p}">p.${x.p}</a>`:''}</h3><ul>`;last=x.c}
+    else if(x.p&&DOC.length)h+=`<li style="list-style:none;margin-left:-20px"><a class="pg" data-pg="${x.p}">p.${x.p}</a></li>`;
+    x.l.forEach(seg=>{h+='<li>'+seg.map(([t,v])=>t==='a'?`<span class="ra">${esc(v)}</span>`:esc(v)).join('')+'</li>'});
+  });
+  h+='</ul>';
+  $('rsList').className='card rs ss on';$('rsList').innerHTML=h;$('rsToggle').textContent='赤シート ON';rsCount();window.scrollTo(0,0);
+}
+function rsCount(){const a=document.querySelectorAll('#rsList .ra');if(!a.length){$('rsCnt').textContent='';return}
+  $('rsCnt').textContent=`めくった ${document.querySelectorAll('#rsList .ra.open').length} / ${a.length}`}
+function openSheet(list){
+  if(SHEET.length){openSentence();return}
+  if(!list.length){alert('範囲を選んで');return}
+  $('rsHint').textContent='答えの赤い帯をタップでめくる→○×で記録';$('rsList').className='card rs';
+  $('setup').classList.add('hidden');$('sheet').classList.remove('hidden');
+  let h='',lastC='';
+  list.forEach(q=>{if(q.c!==lastC){h+=`<h3>${esc(q.c)}</h3>`;lastC=q.c}
+    h+=`<div class="rs-item" data-id="${q.id}"><div class="rs-q">${esc(q.q)}</div><span class="rs-a">${esc(q.a)}</span>${q.n?`<span class="rs-n hidden">${esc(q.n)}</span>`:''}${q.p&&DOC.length?` <a class="pg" data-pg="${q.p}">p.${q.p}</a>`:''}<span class="rs-j hidden"><button class="sm okb" data-j="1">○</button><button class="sm ngb" data-j="0">×</button></span></div>`});
+  $('rsList').innerHTML=h;window.scrollTo(0,0);
+}
+$('rsList').onclick=e=>{
+  const ra=e.target.closest('.ra');if(ra){ra.classList.toggle('open');rsCount();return}
+  const it=e.target.closest('.rs-item');if(!it)return;const q=Q[+it.dataset.id];
+  if(e.target.closest('.rs-a')){const a=it.querySelector('.rs-a');a.classList.toggle('open');const o=a.classList.contains('open');
+    it.querySelector('.rs-j').classList.toggle('hidden',!o||it.dataset.done);const n=it.querySelector('.rs-n');if(n)n.classList.toggle('hidden',!o)}
+  const j=e.target.closest('[data-j]');if(j){const ok=j.dataset.j==='1';record(q,ok);it.dataset.done=1;it.classList.add(ok?'done-ok':'done-ng');it.querySelector('.rs-j').classList.add('hidden')}
+};
+$('rsToggle').onclick=()=>{const on=$('rsList').classList.toggle('on');$('rsToggle').textContent=on?'赤シート ON':'赤シート OFF'};
+$('rsAll').onclick=()=>{document.querySelectorAll('#rsList .ra').forEach(a=>a.classList.add('open'));rsCount()};
+$('rsAll').addEventListener('click',()=>document.querySelectorAll('.rs-a').forEach(a=>{a.classList.add('open');const n=a.parentNode.querySelector('.rs-n');if(n)n.classList.remove('hidden')}));
+$('rsHide').addEventListener('click',()=>{document.querySelectorAll('#rsList .ra').forEach(a=>a.classList.remove('open'));rsCount()});
+$('rsHide').onclick=()=>document.querySelectorAll('.rs-item').forEach(it=>{it.querySelector('.rs-a').classList.remove('open');it.querySelector('.rs-j').classList.add('hidden');const n=it.querySelector('.rs-n');if(n)n.classList.add('hidden')});
+
+document.addEventListener('keydown',e=>{
+  if($('play').classList.contains('hidden')||!$('doc').classList.contains('hidden'))return;
+  const m=mode();
+  if(phase===1&&e.key==='Enter'){e.preventDefault();next();return}
+  if(m==='flash'){
+    if(phase===0&&(e.code==='Space'||e.key==='Enter')){e.preventDefault();reveal()}
+    else if(phase===0.5&&(e.key==='j'||e.key==='J'))judgeFlash(true);
+    else if(phase===0.5&&(e.key==='f'||e.key==='F'))judgeFlash(false);
+  }else if(m==='mc'&&phase===0&&/^[1-4]$/.test(e.key)){const b=$('opts').querySelectorAll('.opt')[+e.key-1];if(b)pick(b)}
+  else if(m==='write'&&phase===0&&e.key==='Enter'&&!e.isComposing){e.preventDefault();send(false)}
+});
+/* ---- プリント表示 ---- */
+let docBuilt=false;
+function buildDoc(){if(docBuilt)return;docBuilt=true;
+  $('docBody').innerHTML=DOC.map((t,i)=>`<figure id="pg${i+1}"><img loading="lazy" src="${IMG[i]}" alt="${esc(t)}"><figcaption>p.${i+1}　${esc(t)}</figcaption></figure>`).join('');
+  $('docSel').innerHTML=DOC.map((t,i)=>`<option value="${i+1}">p.${i+1} ${esc(t)}</option>`).join('');}
+function openDoc(n){buildDoc();$('doc').classList.remove('hidden');document.body.style.overflow='hidden';
+  document.querySelectorAll('#docBody figure').forEach(f=>f.classList.remove('hl'));
+  if(n){const f=$('pg'+n);f.classList.add('hl');$('docSel').value=n;setTimeout(()=>f.scrollIntoView({block:'start'}),0)}else{$('doc').scrollTop=0}}
+function closeDoc(){$('doc').classList.add('hidden');document.body.style.overflow=''}
+const pgTxt=q=>q.p?`プリントで確認（p.${q.p} ${DOC[q.p-1]}）`:'';
+if(DOC.length){$('docOpen').classList.remove('hidden');$('docOpen').onclick=()=>openDoc(0)}
+$('docClose').onclick=closeDoc;$('docSel').onchange=e=>openDoc(+e.target.value);
+$('pglink').onclick=()=>openDoc(cur.p);
+document.addEventListener('click',e=>{const a=e.target.closest('[data-pg]');if(a){e.preventDefault();openDoc(+a.dataset.pg)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('doc').classList.contains('hidden'))closeDoc()},true);
+drawCats();
+</script>
+</body>
+</html>
