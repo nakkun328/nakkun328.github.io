@@ -215,6 +215,7 @@ function ordered(p){const ord=document.querySelector('input[name=ord]:checked').
 /* ---- 記述の採点 ---- */
 function norm(s){
   s=String(s).normalize('NFKC').toLowerCase();
+  s=s.replace(/蒋/g,'蔣');
   s=s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
   return s.replace(/[\s・･、，,。.．「」『』【】\[\]=＝〜~\-－―‐()（）\/／→:：]/g,'');
 }
