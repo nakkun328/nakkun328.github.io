@@ -246,7 +246,7 @@ $('start').onclick=()=>{
 function show(){
   const q=cur=L[k];phase=0;lastWrong=false;
   $('pb').style.width=(k/L.length*100)+'%';
-  $('pos').textContent=`${k+1} / ${L.length}`;$('qcat').textContent=q.c;$('qst').textContent=stTxt(q);
+  $('pos').textContent=`${k+1} / ${L.length}`;const leak=norm(q.a).includes(norm(q.c))||norm(q.c).includes(norm(q.a));$('qcat').textContent=leak?'（単元名は答えのあと）':q.c;$('qst').textContent=stTxt(q);
   $('qt').textContent=q.q;$('qn').textContent=q.n||'';$('qn').classList.add('hidden');$('pgrow').classList.add('hidden');$('pglink').textContent=pgTxt(q);
   $('nextrow').classList.add('hidden');$('fix').classList.add('hidden');
   const m=mode();
@@ -258,13 +258,13 @@ function show(){
 }
 function after(ok){
   record(cur,ok);if(!ok){miss.push(cur);lastWrong=true}
-  phase=1;$('qst').textContent=stTxt(cur);
+  phase=1;$('qst').textContent=stTxt(cur);$('qcat').textContent=cur.c;
   if(cur.n)$('qn').classList.remove('hidden');if(cur.p&&DOC.length)$('pgrow').classList.remove('hidden');
   if(mode()!=='flash'){$('nextrow').classList.remove('hidden');}
 }
 function next(){k++;k<L.length?show():finish()}
 /* 一問一答 */
-function reveal(){if(phase)return;$('back').classList.remove('hidden');$('b1').classList.add('hidden');$('b2').classList.remove('hidden');if(cur.n)$('qn').classList.remove('hidden');if(cur.p&&DOC.length)$('pgrow').classList.remove('hidden');phase=0.5}
+function reveal(){if(phase)return;$('back').classList.remove('hidden');$('b1').classList.add('hidden');$('b2').classList.remove('hidden');if(cur.n)$('qn').classList.remove('hidden');if(cur.p&&DOC.length)$('pgrow').classList.remove('hidden');$('qcat').textContent=cur.c;phase=0.5}
 function judgeFlash(ok){if(phase!==0.5)return;record(cur,ok);if(!ok)miss.push(cur);next()}
 $('show').onclick=reveal;$('ok').onclick=()=>judgeFlash(true);$('ng').onclick=()=>judgeFlash(false);
 /* 4択 */
@@ -358,7 +358,5 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-pg]');if(a
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('doc').classList.contains('hidden'))closeDoc()},true);
 drawCats();
 </script>
-<script data-goatcounter="https://nakkun328.goatcounter.com/count"
-        async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
