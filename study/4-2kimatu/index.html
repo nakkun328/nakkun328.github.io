@@ -102,7 +102,7 @@ const SUBJ=[
   ['KATEI','家庭基礎',[['期末対策クイズ','../4-2kateika/quiz.html'],['プリントまとめ','../4-2kateika/prints.html'],['赤文字まとめ','../4-2kateika/matome.html']],[['範囲','家庭科/家庭科_範囲.pdf'],['食の表示','家庭科/26_食の安全No1_食の表示.pdf'],['添加物','家庭科/26_食の安全No2_添加物.pdf'],['食中毒','家庭科/26_食の安全No3食中毒.pdf'],['契約','家庭科/26_消費生活１_契約.pdf'],['クレジット','家庭科/26_消費生活２_クレジット.pdf'],['悪質商法','家庭科/26_消費生活3_くらしに潜む悪質商法.pdf'],['家計・リスク管理','家庭科/26_消費生活4_家計のマネージメント・リスク管理.pdf'],['調理実習','家庭科/第2回鶏肉のトマト煮・みかん入り牛乳かん.pdf']]],
   ['MATHA','数A',[],[['範囲','数A/数A_範囲.pdf'],['課題','数A/数A_課題.pdf'],['平面ベクトル演習','数A/数A_平面ベクトル_演習プリント.pdf'],['空間ベクトル演習','数A/数A_空間ベクトル_演習プリント.pdf']]],
   ['ENG','英コミュ',[['LEAP 記述テスト','leap.html','leap_qa_stats_v1'],['L2・L3 小テスト','eng-l23.html','eng2_l23_stats_v1']],[['範囲','英コミュ/英コミュ_範囲.jpg']]],
-  ['HOKEN','保健',[],[]],
+  ['HOKEN','保健',[['一問一答','hoken.html','hoken_qa_stats_v1'],['プリントまとめ','hoken-prints.html']],[]],
   ['GENKOKU','現代の国語',[],[['範囲（国語）','国語_範囲.pdf'],['『人間失格』','現国_読書課題『人間失格』太宰治.pdf']]],
   ['JOHO','情報',[['一問一答','joho.html','joho_qa_stats_v1'],['プリントまとめ','joho-prints.html']],[['範囲まとめ','情報/情報_範囲まとめ.pdf'],['プリント','情報/情報_プリント.pdf']]],
   ['RONRI','論理表現',[['期末クイズ','ronpyou.html','ronpyo_quiz_stats_v1']],[['範囲まとめ','論理表現/論理表現_範囲まとめ.pdf'],['Scramble 問題','論理表現/Scramble_2学期_全範囲復習_問題.pdf'],['Scramble 解答','論理表現/Scramble_2学期_全範囲復習_解答.pdf'],['VOCABULARY','論理表現/VOCABULARY確認シート_L15-L19.pdf'],['例文暗唱','論理表現/例文暗唱シート_L15-L19.pdf'],['範囲（学校）','論理表現/高１論理表現２学期期末考査試験範囲.pdf']]],
@@ -153,7 +153,7 @@ $('grid').innerHTML=SUBJ.slice().sort((a,b)=>order(a[0]).localeCompare(order(b[0
   const tl=tools.map(([tn,path,key])=>{const a=key?acc(key):'';return `<a class="tool" href="${href(path)}">${esc(tn)}${a?`<small>${a}</small>`:''}</a>`}).join('');
   const dl=[].map(([dn,path])=>`<a href="${href(path)}">${esc(dn)}</a>`).join('');
   return `<div class="card sub"><div class="hd"><span class="nm">${esc(n)}</span><span class="when ${days!==null&&days<=1&&days>=0?'soon':''}">${when}</span></div>${prog}
-    ${tl||dl?`<div class="links">${tl}${dl}</div>`:''}${k==='HOKEN'?'<div class="none">範囲がまだ入っていない</div>':''}</div>`}).join('');
+    ${tl||dl?`<div class="links">${tl}${dl}</div>`:''}</div>`}).join('');
 </script>
 <script data-goatcounter="https://nakkun328.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
