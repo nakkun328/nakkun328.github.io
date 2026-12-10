@@ -122,7 +122,7 @@ a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;wh
 </div>
 
 <div id="play" class="hidden">
-  <div class="card">
+  <div class="card" id="pcard">
     <div class="bar"><div id="pb"></div></div>
     <div class="meta"><span id="pos"></span><span id="qcat"></span><span id="qst"></span></div>
     <div class="q" id="qt"></div>
@@ -130,7 +130,7 @@ a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;wh
     <div id="flash">
       <div id="back" class="hidden"><div class="ans" id="qa"></div></div>
       <div class="row" id="b1"><button class="primary" id="show">答えを見る <kbd>Space</kbd></button></div>
-      <div class="row hidden" id="b2"><button class="okb" id="ok">○ 言えた <kbd>J</kbd></button><button class="ngb" id="ng">× 言えなかった <kbd>F</kbd></button></div>
+      <div class="row hidden" id="b2"><button class="okb" id="ok">○ 言えた <kbd>F</kbd></button><button class="ngb" id="ng">× 言えなかった <kbd>J</kbd></button></div>
     </div>
     <!-- 4択 -->
     <div id="mc" class="hidden"><div id="opts"></div></div>
@@ -146,7 +146,7 @@ a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;wh
     <div class="note hidden" id="qn"></div>
     <div class="row hidden" id="pgrow" style="margin-top:8px"><a class="pg" id="pglink"></a></div>
     <div class="row hidden" id="nextrow"><button class="primary" id="next">次へ <kbd>Enter</kbd></button><button id="fix" class="hidden">○にする（表記ゆれ）</button></div>
-    <div class="row"><button id="quit">やめる</button></div>
+    <div class="row" id="quitrow"><button id="quit">やめる</button></div>
   </div>
 </div>
 
@@ -162,7 +162,7 @@ a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;wh
     <h2>結果</h2>
     <div class="big" id="score"></div>
     <ol class="wl" id="miss"></ol>
-    <div class="row"><button class="primary" id="again">×だけもう一回</button><button id="home">最初に戻る</button></div>
+    <div class="row" id="resrow"><button class="primary" id="again">×だけもう一回</button><button id="home">最初に戻る</button></div>
   </div>
 </div>
 </div>
@@ -171,6 +171,94 @@ a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;wh
   <div class="doc-body" id="docBody"></div>
 </div>
 <script>
+/* ---- 前の問題を見直す（共通部品） ----
+ REV.setup({play, res, flip(data, ok), onClose, strip})
+ REV.reset()                 出題を始めるとき
+ REV.push(cardEl, ok, data)  次の問題へ進む直前（答えが出ている状態の画面を写す）
+*/
+const REV = (() => {
+  let H = [], i = -1, cfg = {}, panel, saved = [];
+  const css = `.rev-p{margin-bottom:14px}.rev-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:14px}
+.rev-h b{font-size:15px}.rev-v{font-weight:700;padding:2px 10px;border-radius:8px}.rev-v.ok{color:#1f8a4c;background:#e6f4ec}.rev-v.ng{color:#c0392b;background:#fbeaea}
+.rev-body{border:1px dashed #b9b6ad;border-radius:12px;padding:10px;margin-bottom:10px}.rev-body *{pointer-events:none}.rev-body audio{pointer-events:auto}
+.rev-row{display:flex;gap:8px;flex-wrap:wrap}.rev-row button{flex:1 1 auto}.rev-hint{font-size:12px;opacity:.7;margin-top:6px}
+.rev-nav{margin-left:6px}`;
+  const $c = (t, a = {}, h = '') => { const e = document.createElement(t); Object.assign(e, a); if (h) e.innerHTML = h; return e };
+  function setup(c) {
+    cfg = c;
+    document.head.appendChild($c('style', {}, css));
+    panel = $c('div', { className: 'card rev-p', hidden: true });
+    panel.innerHTML = `<div class="rev-h"><b>見直し</b><span class="rev-pos"></span><span class="rev-v"></span><span class="rev-ch"></span></div>
+<div class="rev-body"></div>
+<div class="rev-row"><button class="rev-prev">← 前の問題</button><button class="rev-next">次の問題 →</button></div>
+<div class="rev-row" style="margin-top:8px"><button class="rev-flip">○×を入れ替える</button><button class="rev-close">見直しをやめる</button></div>
+<div class="rev-hint">キーボード：← 前　→ 次　Esc やめる</div>`;
+    const play = document.getElementById(c.play);
+    play.parentNode.insertBefore(panel, play);
+    panel.querySelector('.rev-prev').onclick = () => go(-1);
+    panel.querySelector('.rev-next').onclick = () => go(1);
+    panel.querySelector('.rev-flip').onclick = flip;
+    panel.querySelector('.rev-close').onclick = () => close();
+    const add = (list, label, at) => (list || []).forEach(x => { const [sel, cls] = [].concat(x); const p = document.querySelector(sel); if (!p) return;
+      const b = $c('button', { className: (cls || '') + ' rev-nav rev-back', textContent: label }); b.onclick = () => open(at()); p.appendChild(b) });
+    add(c.backIn, '← 前の問題', () => H.length - 1);
+    add(c.resIn, '1問ずつ見直す', () => 0);
+    upd();
+    window.addEventListener('keydown', key, true);
+  }
+  function upd() { document.querySelectorAll('.rev-back').forEach(b => b.disabled = !H.length) }
+  function reset() { H = []; if (!panel.hidden) close(true); upd() }
+  function push(el, ok, data) {
+    const n = el.cloneNode(true);
+    const src = el.querySelectorAll('input,textarea'), dst = n.querySelectorAll('input,textarea');
+    src.forEach((s, j) => { const d = dst[j]; if (s.tagName === 'TEXTAREA') d.textContent = s.value; else if (s.type === 'checkbox' || s.type === 'radio') { if (s.checked) d.setAttribute('checked', '') } else d.setAttribute('value', s.value) });
+    n.querySelectorAll((cfg.strip || []).concat('.rev-nav').join(',')).forEach(x => x.remove());
+    n.removeAttribute('id'); n.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+    n.querySelectorAll('[autofocus]').forEach(x => x.removeAttribute('autofocus'));
+    const w = $c('div'); w.appendChild(n);
+    H.push({ node: w, ok, orig: ok, data }); upd();
+  }
+  function open(n) {
+    if (!H.length) return;
+    if (panel.hidden) {
+      saved = [...panel.parentNode.children].filter(x => x !== panel && x.tagName !== 'SCRIPT' && getComputedStyle(x).display !== 'none').map(x => [x, x.style.display]);
+      saved.forEach(([x]) => x.style.display = 'none');
+      panel.hidden = false;
+    }
+    i = Math.max(0, Math.min(n, H.length - 1)); render(); window.scrollTo(0, 0);
+  }
+  function render() {
+    const h = H[i];
+    panel.querySelector('.rev-pos').textContent = `${i + 1}問目（解いた ${H.length}問のうち）`;
+    const v = panel.querySelector('.rev-v'); v.className = 'rev-v ' + (h.ok ? 'ok' : 'ng'); v.textContent = h.ok ? '記録：○' : '記録：×';
+    panel.querySelector('.rev-ch').textContent = h.ok !== h.orig ? '（入れ替えた）' : '';
+    panel.querySelector('.rev-body').replaceChildren(h.node);
+    panel.querySelector('.rev-prev').disabled = i === 0;
+    panel.querySelector('.rev-next').textContent = i === H.length - 1 ? (cfg.backLabel ? cfg.backLabel() : '元の画面に戻る') + ' →' : '次の問題 →';
+  }
+  function go(d) { if (i + d >= H.length) return close(); if (i + d < 0) return; i += d; render() }
+  function flip() { const h = H[i]; h.ok = !h.ok; cfg.flip && cfg.flip(h.data, h.ok); render() }
+  function close(quiet) {
+    panel.hidden = true; saved.forEach(([x, d]) => x.style.display = d); saved = [];
+    if (!quiet && cfg.onClose) cfg.onClose();
+  }
+  function key(e) {
+    if (!panel || e.isComposing) return;
+    if (!panel.hidden) {
+      if (e.key === 'ArrowLeft') go(-1);
+      else if (e.key === 'ArrowRight' || e.key === 'Enter') go(1);
+      else if (e.key === 'Escape') close();
+      else return e.stopPropagation();
+      e.preventDefault(); e.stopPropagation(); return;
+    }
+    if (e.key !== 'ArrowLeft' || !H.length) return;
+    const t = document.activeElement; if (t && (t.tagName === 'INPUT' && !['radio', 'checkbox'].includes(t.type) || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+    if (cfg.ready && !cfg.ready()) return;
+    e.preventDefault(); e.stopPropagation(); open(H.length - 1);
+  }
+  return { setup, reset, push, open, close, get open_() { return !panel.hidden } };
+})();
+
 const Q=[{"c": "インターネットのしくみ", "q": "家庭やオフィスなど限られた範囲内のネットワークを何という", "a": "LAN", "n": "Local Area Network", "p": 1, "t": ""}, {"c": "インターネットのしくみ", "q": "LANどうしをつなげる広域ネットワークを何という", "a": "WAN", "n": "Wide Area Network", "p": 1, "t": ""}, {"c": "インターネットのしくみ", "q": "異なるネットワークどうしを接続し、データを中継する装置は？", "a": "ルーター", "n": "", "p": 1, "t": ""}, {"c": "インターネットのしくみ", "q": "ケーブルを集線・延長してネットワークを構成する装置は？", "a": "スイッチングハブ", "n": "", "p": 1, "t": ""}, {"c": "インターネットのしくみ", "q": "無線LANに対応した機器をネットワークに接続する中継器は？", "a": "アクセスポイント", "n": "", "p": 1, "t": ""}, {"c": "インターネットのしくみ", "q": "インターネットに接続するサービスを提供する事業者は？", "a": "ISP（プロバイダ）", "n": "", "p": 1, "t": ""}, {"c": "インターネットのしくみ", "q": "光ケーブルの光信号と電気信号の変換をおこなう終端装置は？", "a": "ONU（光回線終端装置）", "n": "電話回線のアナログ⇔デジタル変換はモデム", "p": 1, "t": ""}, {"c": "データの伝送方式", "q": "1対1の伝送路をつくり、やりとりが終わるまで使い続ける方式は？", "a": "回線交換方式", "n": "品質は安定するが回線の利用効率が悪い", "p": 1, "t": ""}, {"c": "データの伝送方式", "q": "データを分割し、情報をつけてネットワークに送り出す方式は？", "a": "パケット交換方式", "n": "必要なときだけ回線を使うので効率がよい", "p": 1, "t": ""}, {"c": "データの伝送方式", "q": "パケット交換方式で、データを分割したものを何という", "a": "パケット", "n": "", "p": 1, "t": ""}, {"c": "データの伝送方式", "q": "パケットにつける、宛先や分割された順番などの情報を何という", "a": "ヘッダ情報", "n": "", "p": 1, "t": ""}, {"c": "プロトコル", "q": "通信するときの「約束ごと」を何という", "a": "プロトコル", "n": "", "p": 2, "t": ""}, {"c": "プロトコル", "q": "ケーブルの素材・コネクタの形状・ピン配列、電波の周波数や変調方式などを定めるプロトコルの役割は？", "a": "物理的な仕様", "n": "", "p": 2, "t": ""}, {"c": "プロトコル", "q": "IPアドレスから送信相手を区別するプロトコルの役割は？", "a": "通信相手の特定", "n": "", "p": 2, "t": ""}, {"c": "プロトコル", "q": "送信元・宛先・通し番号などのヘッダ情報を付加してデータを送るプロトコルの役割は？", "a": "パケットの転送", "n": "", "p": 2, "t": ""}, {"c": "プロトコル", "q": "壊れたパケットのエラー検知・再送などを行うプロトコルの役割は？", "a": "信頼性の確立", "n": "", "p": 2, "t": ""}, {"c": "プロトコル", "q": "通信相手を認証し、通信を暗号化するプロトコルの役割は？", "a": "セキュリティの確保", "n": "", "p": 2, "t": ""}, {"c": "階層構造", "q": "プロトコルの第4層（ファイル転送やメールなど、アプリケーションが動作できるようにする層）は？", "a": "アプリケーション層", "n": "HTTP・DNS・FTP・SSL・SMTPなど", "p": 2, "t": ""}, {"c": "階層構造", "q": "プロトコルの第3層（アプリケーションの識別と通信制御。TCP・UDP）は？", "a": "トランスポート層", "n": "", "p": 2, "t": ""}, {"c": "階層構造", "q": "プロトコルの第2層（異なるネットワークの端末との通信経路を確立。IP）は？", "a": "インターネット層", "n": "", "p": 2, "t": ""}, {"c": "階層構造", "q": "プロトコルの第1層（物理的な通信手段の仕様、同じネットワーク内の通信経路）は？", "a": "ネットワークインターフェース層", "n": "有線LANや無線LANの規格", "p": 2, "t": ""}, {"c": "階層構造", "q": "送信側で、データを分割してつけるヘッダは？", "a": "TCP/UDPヘッダ", "n": "トランスポート層", "p": 2, "t": ""}, {"c": "階層構造", "q": "送信側で、宛先ネットワークを指定するためにつけるヘッダは？", "a": "IPヘッダ", "n": "インターネット層", "p": 2, "t": ""}, {"c": "階層構造", "q": "送信側で、次の機器にデータを渡すためにつけるヘッダは？", "a": "イーサネットヘッダ", "n": "ネットワークインターフェース層", "p": 2, "t": ""}, {"c": "階層構造", "q": "プロトコルを階層構造にするメリットは？", "a": "ある階層で仕様変更があっても、他の階層に影響しない", "n": "", "p": 2, "t": ""}, {"c": "ネットワークインターフェース層", "q": "上位の階層から受け取ったデータ（ペイロード）にヘッダをつけて下位の階層へ渡すことを何という", "a": "カプセル化", "n": "", "p": 3, "t": ""}, {"c": "ネットワークインターフェース層", "q": "上位の階層から受け取ったデータ部分を何という", "a": "ペイロード", "n": "", "p": 3, "t": ""}, {"c": "ネットワークインターフェース層", "q": "アプリケーション層でのデータの単位は？", "a": "メッセージ", "n": "", "p": 3, "t": ""}, {"c": "ネットワークインターフェース層", "q": "トランスポート層でのデータの単位は？", "a": "セグメント", "n": "", "p": 3, "t": ""}, {"c": "ネットワークインターフェース層", "q": "インターネット層でのデータの単位は？", "a": "パケット", "n": "", "p": 3, "t": ""}, {"c": "ネットワークインターフェース層", "q": "ネットワークインターフェース層でのデータの単位は？", "a": "フレーム", "n": "", "p": 3, "t": ""}, {"c": "ネットワークインターフェース層", "q": "ネットワークインターフェース層を2つに分けると？", "a": "物理層とデータリンク層", "n": "", "p": 3, "t": ""}, {"c": "物理層", "q": "データを電気信号・光信号・電波などに変換して送る層は？", "a": "物理層", "n": "", "p": 3, "t": ""}, {"c": "物理層", "q": "有線で主に使われる2種類のケーブルは？", "a": "ツイストペアケーブルと光ファイバーケーブル", "n": "", "p": 3, "t": ""}, {"c": "物理層", "q": "伝送媒体の中身が銅で、速度は遅く安い。主にLANで使うケーブルは？", "a": "ツイストペアケーブル", "n": "", "p": 3, "t": ""}, {"c": "物理層", "q": "伝送媒体の中身がガラスで、速く長距離・ノイズの影響なし。主にWANで使うケーブルは？", "a": "光ファイバーケーブル", "n": "信号の減衰小・取り回ししにくい・高い", "p": 3, "t": ""}, {"c": "物理層", "q": "光ファイバーで光が閉じ込められて進む現象は？", "a": "全反射", "n": "コア（屈折率大）とクラッド（屈折率小）", "p": 3, "t": ""}, {"c": "物理層", "q": "2.4GHz帯と5GHz帯、障害物に強いが電子レンジ等と電波干渉するのは？", "a": "2.4GHz帯", "n": "5GHz帯はチャネル数が多いが障害物に弱い", "p": 3, "t": ""}, {"c": "物理層", "q": "各帯域を分割した周波数帯を何という", "a": "チャネル", "n": "2.4GHz帯は13、5GHz帯は19チャネル", "p": 3, "t": ""}, {"c": "物理層", "q": "無線LANの商標で、異なるメーカーの機器が互いに接続できることを認定する枠組みは？", "a": "Wi-Fi", "n": "", "p": 3, "t": ""}, {"c": "物理層", "q": "ネットワーク技術の標準化を行う「電気電子技術学会」の略称は？", "a": "IEEE", "n": "アイ・トリプル・イー。無線LANはIEEE802.11", "p": 3, "t": ""}, {"c": "物理層", "q": "無線LAN規格で、最大速度6.93Gbpsの規格（2014年）は？", "a": "IEEE802.11ac", "n": "802.11nは600Mbps（2.4/5GHz）", "p": 3, "t": ""}, {"c": "データリンク層", "q": "同じネットワークにいる端末を識別し、データを正確に伝送する層は？", "a": "データリンク層", "n": "", "p": 4, "t": ""}, {"c": "データリンク層", "q": "ネットワークに接続している端末を識別するIDは？", "a": "MACアドレス", "n": "2桁ずつ区切られた12桁の16進数", "p": 4, "t": ""}, {"c": "データリンク層", "q": "フレームはペイロードと何から構成されるか", "a": "イーサネットヘッダ", "n": "送信先MACアドレス・送信元MACアドレスを含む", "p": 4, "t": ""}, {"c": "データリンク層", "q": "送信元MACアドレスをMACアドレステーブルで管理し、フレームの送信先を決める機器は？", "a": "スイッチングハブ", "n": "", "p": 4, "t": ""}, {"c": "データリンク層", "q": "スイッチングハブが送信元MACアドレスを登録・管理する表を何という", "a": "MACアドレステーブル", "n": "一定時間で更新される", "p": 4, "t": ""}, {"c": "データリンク層", "q": "送信先が分からないとき、スイッチングハブがフレームのコピーを他の全ポートに送ることを何という", "a": "フラッディング", "n": "自分宛でない端末はフレームを破棄", "p": 4, "t": ""}, {"c": "インターネット層", "q": "LANとLANをつなぎ、異なるネットワークの端末との通信経路を確立する層は？", "a": "インターネット層", "n": "第2層", "p": 5, "t": ""}, {"c": "インターネット層", "q": "インターネット層で機器を識別するために割り振られるIDは？", "a": "IPアドレス", "n": "", "p": 5, "t": ""}, {"c": "インターネット層", "q": "IPヘッダに含まれる2つのアドレスは？", "a": "送信元IPアドレスと送信先IPアドレス", "n": "", "p": 5, "t": ""}, {"c": "インターネット層", "q": "ルーターは受け取ったパケットのイーサネットヘッダをはずして何を確認するか", "a": "送信先IPアドレス", "n": "自分宛でなければ中継して次のルーターへ", "p": 5, "t": ""}, {"c": "IPアドレス", "q": "IPv4アドレスは何ビットの2進数で構成されるか", "a": "32ビット", "n": "8ビットずつ区切って10進数で表す", "p": 5, "t": ""}, {"c": "IPアドレス", "q": "IPアドレスを構成する2つの部分は？", "a": "ネットワーク部とホスト部", "n": "住所に例えるとネットワーク部は住所、ホスト部は部屋番号", "p": 5, "t": ""}, {"c": "IPアドレス", "q": "IPアドレスのネットワーク部とホスト部の区切り位置を示すものは？", "a": "サブネットマスク", "n": "ネットワーク部の桁を1、ホスト部の桁を0で表す", "p": 5, "t": ""}, {"c": "IPアドレス", "q": "「192.168.100.1/24」のようにスラッシュの後にネットワーク部の桁数を書く表記を何という", "a": "CIDR表記（サイダー表記）", "n": "/24はサブネットマスク255.255.255.0と同じ", "p": 5, "t": ""}, {"c": "IPアドレス", "q": "「/24」と同じサブネットマスクを10進数で表すと？", "a": "255.255.255.0", "n": "", "p": 5, "t": ""}, {"c": "IPアドレス", "q": "11000000を10進数にすると？", "a": "192", "n": "", "p": 5, "t": ""}, {"c": "IPアドレス", "q": "MACアドレスとIPアドレス、異なるネットワーク間で「最終的にどこにパケットを届けるか」を指定するのは？", "a": "IPアドレス", "n": "MACアドレスは物理的なアドレスで同一ネットワーク内で使う", "p": 5, "t": ""}, {"c": "IPアドレス", "q": "インターネットに直接接続する機器に割り当てられる、世界中で重複しないアドレスは？", "a": "グローバルアドレス", "n": "電話の外線のようなもの。ICANNが割り当て", "p": 6, "t": ""}, {"c": "IPアドレス", "q": "企業内や家庭内など限られたネットワークの中だけで使われるアドレスは？", "a": "プライベートアドレス", "n": "電話の内線のようなもの。192.168.xxx.xxx", "p": 6, "t": ""}, {"c": "IPアドレス", "q": "ネットワーク内のプライベートアドレスが重複しないように自動的に割り当てるプロトコルは？", "a": "DHCP", "n": "", "p": 6, "t": ""}, {"c": "IPアドレス", "q": "プライベートアドレスをグローバルアドレスに変換する機能は？", "a": "NAT", "n": "複数端末をアドレス変換するにはNAPT", "p": 6, "t": ""}, {"c": "IPアドレス", "q": "グローバルアドレスを割り当てている非営利法人は？", "a": "ICANN", "n": "", "p": 6, "t": ""}, {"c": "IPアドレス", "q": "IPv4で割り当てられるアドレスの数は？", "a": "2の32乗個（約43億個）", "n": "IPアドレス枯渇問題", "p": 6, "t": ""}, {"c": "IPアドレス", "q": "次世代のIPアドレスで、長さが128ビットのものは？", "a": "IPv6", "n": "2の128乗≒3.4×10^38個（340澗個）", "p": 6, "t": ""}, {"c": "IPアドレス", "q": "IPv6で通信するために必要なことは？", "a": "サーバーから端末までの経路上のすべての機器がIPv6に対応すること", "n": "現在はIPv4とIPv6の並行運用", "p": 6, "t": ""}, {"c": "トランスポート層", "q": "アプリケーションの識別と、それに応じた通信制御を行う層は？", "a": "トランスポート層", "n": "第3層", "p": 7, "t": ""}, {"c": "トランスポート層", "q": "TCP/UDPヘッダに含まれる、どのアプリケーションにデータを渡すかを識別する番号は？", "a": "ポート番号", "n": "", "p": 7, "t": ""}, {"c": "トランスポート層", "q": "HTTP（ブラウザ）のポート番号は？", "a": "80", "n": "", "p": 7, "t": ""}, {"c": "トランスポート層", "q": "SMTP（メール送信）のポート番号は？", "a": "25", "n": "", "p": 7, "t": ""}, {"c": "トランスポート層", "q": "POP（メール受信）のポート番号は？", "a": "110", "n": "", "p": 7, "t": ""}, {"c": "トランスポート層", "q": "FTP（ファイル転送）のポート番号は？", "a": "20", "n": "", "p": 7, "t": ""}, {"c": "トランスポート層", "q": "信頼性を重視したトランスポート層のプロトコルは？", "a": "TCP", "n": "一定時間返答がないとデータ消失と判断して再送", "p": 7, "t": ""}, {"c": "トランスポート層", "q": "即時性を重視したトランスポート層のプロトコルは？", "a": "UDP", "n": "IP電話や音楽・動画のストリーミング", "p": 7, "t": ""}, {"c": "トランスポート層", "q": "TCPは何を重視したプロトコルか", "a": "信頼性", "n": "", "p": 7, "t": ""}, {"c": "トランスポート層", "q": "UDPは何を重視したプロトコルか", "a": "即時性", "n": "ヘッダ中の信頼性に関する記述を省略", "p": 7, "t": ""}, {"c": "トランスポート層", "q": "TCPでコネクションを確立するときのやりとりの順番は？", "a": "SYN → SYN/ACK → ACK", "n": "受信確認の返事はACK", "p": 7, "t": ""}, {"c": "トランスポート層", "q": "TCPヘッダやIPヘッダを検査して通過させるかを判断する機器は？", "a": "ファイアウォール", "n": "", "p": 7, "t": ""}, {"c": "トランスポート層", "q": "ファイアウォールがヘッダを検査して通過の可否を判断することを何という", "a": "パケットフィルタリング", "n": "", "p": 7, "t": ""}, {"c": "IPアドレス", "q": "ホスト部のビットがすべて0で、ネットワークそのものを表すアドレスは？", "a": "ネットワークアドレス", "n": "端末には割り当てられない", "p": 8, "t": ""}, {"c": "IPアドレス", "q": "ホスト部のビットがすべて1で、同じネットワークのすべての端末を表すアドレスは？", "a": "ブロードキャストアドレス", "n": "端末には割り当てられない", "p": 8, "t": ""}, {"c": "IPアドレス", "q": "ネットワーク部が24桁のネットワークに接続できる端末は何台？", "a": "254台", "n": "256−2（ネットワークアドレスとブロードキャストアドレスを除く）", "p": 8, "t": ""}, {"c": "IPアドレス計算", "q": "192.168.100.0/24 のブロードキャストアドレスは？", "a": "192.168.100.255", "n": "", "p": 8, "t": ""}, {"c": "IPアドレス計算", "q": "111 を8桁の2進数にすると？", "a": "01101111", "n": "", "p": 8, "t": ""}, {"c": "IPアドレス計算", "q": "224 を8桁の2進数にすると？", "a": "11100000", "n": "", "p": 8, "t": ""}, {"c": "IPアドレス計算", "q": "サブネットマスク255.255.255.224、IPアドレス192.168.47.111のネットワークアドレスは？", "a": "192.168.47.96", "n": "111＝01101111の下位5桁を0にする→01100000＝96", "p": 8, "t": ""}, {"c": "IPアドレス計算", "q": "サブネットマスク255.255.255.224、IPアドレス192.168.47.111のブロードキャストアドレスは？", "a": "192.168.47.127", "n": "下位5桁を1にする→01111111＝127", "p": 8, "t": ""}, {"c": "IPアドレス計算", "q": "サブネットマスク255.255.255.224、IPアドレス192.168.47.111の端末に割り振れる範囲は？", "a": "192.168.47.97〜192.168.47.126", "n": "", "p": 8, "t": ""}, {"c": "IPアドレス計算", "q": "サブネットマスク255.255.255.224のネットワークに接続できるコンピュータは何台？", "a": "30台", "n": "ホスト部5ビット→32−2＝30", "p": 8, "t": ""}, {"c": "IPアドレス計算", "q": "サブネットマスク255.255.255.224をCIDR表記にすると？", "a": "/27", "n": "1が27個", "p": 8, "t": ""}, {"c": "アプリケーション層", "q": "ファイル転送やメール送受信など、各アプリケーションが動作できるようにデータの処理を行う層は？", "a": "アプリケーション層", "n": "第4層", "p": 9, "t": ""}, {"c": "アプリケーション層", "q": "ハイパーテキスト（主にHTML）の送受信を行うプロトコルは？", "a": "HTTP", "n": "Hypertext Transfer Protocol", "p": 9, "t": ""}, {"c": "アプリケーション層", "q": "IPアドレスとドメイン名を相互に変換するプロトコルは？", "a": "DNS", "n": "Domain Name System", "p": 9, "t": ""}, {"c": "アプリケーション層", "q": "暗号化で盗聴、ハッシュ化で改ざん、デジタル証明書でなりすましを防ぐプロトコルは？", "a": "SSL/TLS", "n": "", "p": 9, "t": ""}, {"c": "アプリケーション層", "q": "HTTPをSSLで暗号化したプロトコルは？", "a": "HTTPS", "n": "", "p": 9, "t": ""}, {"c": "ドメイン", "q": "IPアドレスに人間にとってわかりやすい名前を付けたものは？", "a": "ドメイン名", "n": "", "p": 9, "t": ""}, {"c": "ドメイン", "q": "IPアドレスとドメイン名を相互に変換する処理を何という", "a": "名前解決", "n": "DNSサーバーがroot→jp→edの順に問い合わせる", "p": 9, "t": ""}, {"c": "ドメイン", "q": "「https://www.kaijo.ed.jp/index.html」で「jp」の部分は？", "a": "トップレベルドメイン", "n": "kaijo＝組織名、ed＝組織区分、www＝ホスト部", "p": 9, "t": ""}, {"c": "ドメイン", "q": "「kaijo.ed.jp」の「ed」は何を表す組織区分か", "a": "教育機関", "n": "go＝政府機関、co＝一般企業", "p": 9, "t": ""}, {"c": "ドメイン", "q": "インターネット上のリソース（ファイルなど）の場所を示す記述方式は？", "a": "URL", "n": "Uniform Resource Locator", "p": 9, "t": ""}, {"c": "ドメイン", "q": "jp・uk などの国別トップレベルドメインを何という", "a": "ccTLD", "n": "com・gov・net などの分野別はgTLD", "p": 9, "t": ""}, {"c": "電子メール", "q": "メールをメールサーバーへ転送するプロトコルは？", "a": "SMTP", "n": "Simple Mail Transfer Protocol", "p": 10, "t": ""}, {"c": "電子メール", "q": "メールサーバーからメールをダウンロードするプロトコルは？", "a": "POP", "n": "Post Office Protocol", "p": 10, "t": ""}, {"c": "電子メール", "q": "メールサーバーにあるメールを読みにいくプロトコルは？", "a": "IMAP", "n": "Internet Message Access Protocol", "p": 10, "t": ""}, {"c": "電子メール", "q": "メールアドレス「abcde@stu.kaijo.ed.jp」の@より後ろの部分は？", "a": "ドメイン名", "n": "@より前はユーザー名", "p": 10, "t": ""}, {"c": "電子メール", "q": "メール送信時、メールサーバーは宛先のメールサーバーのIPアドレスを何に問い合わせるか", "a": "DNSサーバー", "n": "", "p": 10, "t": ""}, {"c": "電子メール", "q": "サーバーから新着メールを端末に通知するしくみを何という", "a": "プッシュ型メール", "n": "", "p": 10, "t": ""}, {"c": "通信の問題", "q": "経路の途中で第三者がデータの内容を盗み見ることを何という", "a": "盗聴", "n": "", "p": 11, "t": ""}, {"c": "通信の問題", "q": "第三者が通信相手になりすまして相手を騙してやりとりすることを何という", "a": "なりすまし", "n": "", "p": 11, "t": ""}, {"c": "通信の問題", "q": "経路の途中で第三者にデータが書き換えられることを何という", "a": "改ざん", "n": "", "p": 11, "t": ""}, {"c": "通信の問題", "q": "悪意のある送信者が「それは自分が送ったデータではない」と言い張ることを何という", "a": "事後否認", "n": "", "p": 11, "t": ""}, {"c": "共通鍵暗号", "q": "暗号化する前の元のデータを何という", "a": "平文", "n": "", "p": 11, "t": ""}, {"c": "共通鍵暗号", "q": "平文を暗号化したデータを何という", "a": "暗号文", "n": "", "p": 11, "t": ""}, {"c": "共通鍵暗号", "q": "平文を暗号文にすることを何という", "a": "暗号化", "n": "", "p": 11, "t": ""}, {"c": "共通鍵暗号", "q": "暗号文を平文に戻すことを何という", "a": "復号", "n": "", "p": 11, "t": ""}, {"c": "共通鍵暗号", "q": "暗号化・復号に使うデータを何という", "a": "鍵", "n": "", "p": 11, "t": ""}, {"c": "共通鍵暗号", "q": "暗号化と復号に同じ鍵を使う方式は？", "a": "共通鍵暗号方式", "n": "", "p": 11, "t": ""}, {"c": "共通鍵暗号", "q": "共通鍵暗号方式で、鍵と暗号文を盗聴されると復号できてしまう問題を何という", "a": "鍵配送問題", "n": "", "p": 11, "t": ""}, {"c": "公開鍵暗号", "q": "公開鍵暗号方式で使う一対の鍵は？", "a": "公開鍵と秘密鍵", "n": "", "p": 12, "t": ""}, {"c": "公開鍵暗号", "q": "公開鍵で暗号化した暗号文は、何で復号できるか", "a": "対になっている秘密鍵", "n": "同じ公開鍵では復号できない", "p": 12, "t": ""}, {"c": "公開鍵暗号", "q": "秘密鍵で暗号化した暗号文は、何で復号できるか", "a": "対になっている公開鍵", "n": "", "p": 12, "t": ""}, {"c": "公開鍵暗号", "q": "公開鍵と秘密鍵、もう一方から算出するのが極めて難しいのはどちら？", "a": "秘密鍵（公開鍵から秘密鍵は算出困難）", "n": "公開鍵は秘密鍵から算出して作る", "p": 12, "t": ""}, {"c": "公開鍵暗号", "q": "受信者Bが公開鍵と秘密鍵を作り、公開鍵を送信者Aに渡して暗号化してもらう方式は？", "a": "公開鍵暗号方式", "n": "Bは自分の秘密鍵で復号", "p": 12, "t": ""}, {"c": "公開鍵暗号", "q": "公開鍵暗号方式の問題点を2つ", "a": "処理速度が遅い／受け取った公開鍵が受信者のものである保証がない", "n": "", "p": 12, "t": ""}, {"c": "公開鍵暗号", "q": "第三者が公開鍵をすり替えて盗聴する攻撃を何という", "a": "man-in-the-middle攻撃（中間者攻撃）", "n": "", "p": 12, "t": ""}, {"c": "ハイブリッド暗号", "q": "平文の暗号化・復号は共通鍵暗号方式で行い、共通鍵を公開鍵暗号方式で共有する方法は？", "a": "ハイブリッド暗号方式", "n": "公開鍵暗号方式の処理速度の遅さを補う", "p": 13, "t": ""}, {"c": "ハイブリッド暗号", "q": "ハイブリッド暗号方式で、公開鍵暗号方式を使って送るものは？", "a": "共通鍵", "n": "平文よりサイズが小さい", "p": 13, "t": ""}, {"c": "ハイブリッド暗号", "q": "ハイブリッド暗号方式のしくみを利用しているアプリケーション層のプロトコルは？", "a": "SSL/TLS", "n": "「https://〜」で始まるページ", "p": 13, "t": ""}, {"c": "ハッシュ関数", "q": "与えられたデータを固定長の不規則な値に変換する関数は？", "a": "ハッシュ関数", "n": "得られる値はデータの要約", "p": 13, "t": ""}, {"c": "ハッシュ関数", "q": "ハッシュ関数で得られる値を何という", "a": "ハッシュ値", "n": "", "p": 13, "t": ""}, {"c": "ハッシュ関数", "q": "もとのデータの長さが違うと、ハッシュ値の長さはどうなるか", "a": "同じ長さになる", "n": "", "p": 13, "t": ""}, {"c": "ハッシュ関数", "q": "元のデータが1文字だけ違うと、ハッシュ値はどうなるか", "a": "大きく異なる値になる", "n": "同じデータなら必ず同じ値", "p": 13, "t": ""}, {"c": "ハッシュ関数", "q": "ハッシュ値からもとのデータを逆算できるか", "a": "できない", "n": "ハッシュ値を求める計算は容易（高速）", "p": 13, "t": ""}, {"c": "デジタル署名", "q": "公開鍵と秘密鍵を使い「認証」「改ざんの検出」「否認防止」を保証するしくみは？", "a": "デジタル署名（電子署名）", "n": "", "p": 14, "t": ""}, {"c": "デジタル署名", "q": "デジタル署名を作るとき、送信者Aはメッセージのハッシュ値を何で暗号化するか", "a": "Aの秘密鍵", "n": "受信者BはAの公開鍵で復号", "p": 14, "t": ""}, {"c": "デジタル署名", "q": "受信者Bは何と何を比べて改ざんがないことを確認するか", "a": "復号したハッシュ値と、受け取ったメッセージのハッシュ値", "n": "一致すれば改ざんされていない", "p": 14, "t": ""}, {"c": "デジタル署名", "q": "デジタル署名で、メッセージそのものではなくハッシュ値を暗号化する理由は？", "a": "メッセージを直接暗号化すると計算時間がかかるから", "n": "", "p": 14, "t": ""}, {"c": "デジタル署名", "q": "デジタル署名の問題点は？", "a": "公開鍵Aが本当にAのものであるか保証されていない", "n": "→デジタル証明書で解決", "p": 14, "t": ""}, {"c": "デジタル証明書", "q": "公開鍵が本人のものであることを認証局が証明するものは？", "a": "デジタル証明書（電子証明書）", "n": "", "p": 14, "t": ""}, {"c": "デジタル証明書", "q": "デジタル証明書を発行する機関は？", "a": "認証局", "n": "", "p": 14, "t": ""}, {"c": "デジタル証明書", "q": "デジタル証明書には何がまとめられているか", "a": "個人情報・公開鍵・認証局のデジタル署名", "n": "認証局は秘密鍵Cで署名を作る", "p": 14, "t": ""}, {"c": "デジタル証明書", "q": "受信者Bは認証局のデジタル署名を何で復号して検証するか", "a": "認証局の公開鍵", "n": "一致すれば認証局が発行した証明書だとわかる", "p": 14, "t": ""}];
 const LS='joho_qa_stats_v1';
 Q.forEach((q,i)=>q.id=i);
@@ -235,8 +323,8 @@ function choices(q){
   return shuffle(out);
 }
 
-let L=[],k=0,miss=[],phase=0,cur=null,lastWrong=false;
-function start(list){L=list;k=0;miss=[];if(!L.length){alert('範囲を選んで');return}
+let L=[],k=0,miss=[],phase=0,cur=null,lastWrong=false,curOk=false;
+function start(list){L=list;k=0;miss=[];REV.reset();if(!L.length){alert('範囲を選んで');return}
   ['setup','res','sheet'].forEach(id=>$(id).classList.add('hidden'));$('play').classList.remove('hidden');show()}
 $('start').onclick=()=>{
   const p=ordered(pool());
@@ -257,15 +345,15 @@ function show(){
   if(m==='write'){$('inp').value='';$('inp').disabled=false;$('w1').classList.remove('hidden');$('wres').classList.add('hidden');setTimeout(()=>$('inp').focus(),0)}
 }
 function after(ok){
-  record(cur,ok);if(!ok){miss.push(cur);lastWrong=true}
+  record(cur,ok);curOk=ok;if(!ok){miss.push(cur);lastWrong=true}
   phase=1;$('qst').textContent=stTxt(cur);$('qcat').textContent=cur.c;
   if(cur.n)$('qn').classList.remove('hidden');if(cur.p&&DOC.length)$('pgrow').classList.remove('hidden');
   if(mode()!=='flash'){$('nextrow').classList.remove('hidden');}
 }
-function next(){k++;k<L.length?show():finish()}
+function next(){if(phase)REV.push($('pcard'),curOk,cur);k++;k<L.length?show():finish()}
 /* 一問一答 */
 function reveal(){if(phase)return;$('back').classList.remove('hidden');$('b1').classList.add('hidden');$('b2').classList.remove('hidden');if(cur.n)$('qn').classList.remove('hidden');if(cur.p&&DOC.length)$('pgrow').classList.remove('hidden');$('qcat').textContent=cur.c;phase=0.5}
-function judgeFlash(ok){if(phase!==0.5)return;record(cur,ok);if(!ok)miss.push(cur);next()}
+function judgeFlash(ok){if(phase!==0.5)return;record(cur,ok);curOk=ok;if(!ok)miss.push(cur);next()}
 $('show').onclick=reveal;$('ok').onclick=()=>judgeFlash(true);$('ng').onclick=()=>judgeFlash(false);
 /* 4択 */
 function pick(b){if(phase)return;const ok=norm(b.dataset.a)===norm(cur.a);
@@ -277,7 +365,7 @@ function send(pass){if(phase)return;const v=$('inp').value;const ok=!pass&&isRig
   $('wv').textContent=ok?'○ 正解':(pass?'— わからない':'× ちがう（入力：'+v+'）');$('wv').className='verdict '+(ok?'ok':'ng');
   $('wa').textContent=cur.a;after(ok);if(!ok&&!pass&&v.trim())$('fix').classList.remove('hidden')}
 $('wsend').onclick=()=>send(false);$('wpass').onclick=()=>send(true);
-$('fix').onclick=()=>{unrecord(cur);miss=miss.filter(x=>x!==cur);$('wv').textContent='○ 正解（表記ゆれ）';$('wv').className='verdict ok';$('fix').classList.add('hidden');$('qst').textContent=stTxt(cur)};
+$('fix').onclick=()=>{unrecord(cur);curOk=true;miss=miss.filter(x=>x!==cur);$('wv').textContent='○ 正解（表記ゆれ）';$('wv').className='verdict ok';$('fix').classList.add('hidden');$('qst').textContent=stTxt(cur)};
 $('next').onclick=next;
 function finish(){
   $('play').classList.add('hidden');$('res').classList.remove('hidden');
@@ -336,8 +424,8 @@ document.addEventListener('keydown',e=>{
   if(phase===1&&e.key==='Enter'){e.preventDefault();next();return}
   if(m==='flash'){
     if(phase===0&&(e.code==='Space'||e.key==='Enter')){e.preventDefault();reveal()}
-    else if(phase===0.5&&(e.key==='j'||e.key==='J'))judgeFlash(true);
-    else if(phase===0.5&&(e.key==='f'||e.key==='F'))judgeFlash(false);
+    else if(phase===0.5&&(e.key==='f'||e.key==='F'))judgeFlash(true);
+    else if(phase===0.5&&(e.key==='j'||e.key==='J'))judgeFlash(false);
   }else if(m==='mc'&&phase===0&&/^[1-4]$/.test(e.key)){const b=$('opts').querySelectorAll('.opt')[+e.key-1];if(b)pick(b)}
   else if(m==='write'&&phase===0&&e.key==='Enter'&&!e.isComposing){e.preventDefault();send(false)}
 });
@@ -356,6 +444,11 @@ $('docClose').onclick=closeDoc;$('docSel').onchange=e=>openDoc(+e.target.value);
 $('pglink').onclick=()=>openDoc(cur.p);
 document.addEventListener('click',e=>{const a=e.target.closest('[data-pg]');if(a){e.preventDefault();openDoc(+a.dataset.pg)}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('doc').classList.contains('hidden'))closeDoc()},true);
+REV.setup({play:'play',backIn:['#quitrow'],resIn:['#resrow'],strip:['#quitrow','#nextrow','#pgrow'],
+  ready:()=>!$('play').classList.contains('hidden')||!$('res').classList.contains('hidden'),
+  backLabel:()=>$('res').classList.contains('hidden')?'解いている問題に戻る':'結果に戻る',
+  flip:(q,ok)=>{const s=S[key(q)];if(s){if(ok){if(s.ng>0)s.ng--;s.ok++}else{if(s.ok>0)s.ok--;s.ng++}st.set(S)}miss=miss.filter(x=>x!==q);if(!ok)miss.push(q);if(q===cur)$('qst').textContent=stTxt(q)},
+  onClose:()=>{if(!$('res').classList.contains('hidden'))finish()}});
 drawCats();
 </script>
 </body>

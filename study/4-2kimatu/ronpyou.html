@@ -154,7 +154,7 @@ input.ans.ng{border-color:var(--ng);background:var(--ng-soft)}
 <section id="quiz" class="hidden">
   <div class="top"><span id="qpos"></span><span><span id="qscore"></span>　<button class="linkbtn" id="quitBtn">やめる</button></span></div>
   <div class="bar"><i id="qbar"></i></div>
-  <div class="card">
+  <div class="card" id="pcard">
     <span class="tag" id="qtag"></span>
     <div class="q" id="qtext"></div>
     <div class="hint" id="qhint"></div>
@@ -184,6 +184,94 @@ input.ans.ng{border-color:var(--ng);background:var(--ng-soft)}
 </div>
 
 <script>
+/* ---- 前の問題を見直す（共通部品） ----
+ REV.setup({play, res, flip(data, ok), onClose, strip})
+ REV.reset()                 出題を始めるとき
+ REV.push(cardEl, ok, data)  次の問題へ進む直前（答えが出ている状態の画面を写す）
+*/
+const REV = (() => {
+  let H = [], i = -1, cfg = {}, panel, saved = [];
+  const css = `.rev-p{margin-bottom:14px}.rev-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:14px}
+.rev-h b{font-size:15px}.rev-v{font-weight:700;padding:2px 10px;border-radius:8px}.rev-v.ok{color:#1f8a4c;background:#e6f4ec}.rev-v.ng{color:#c0392b;background:#fbeaea}
+.rev-body{border:1px dashed #b9b6ad;border-radius:12px;padding:10px;margin-bottom:10px}.rev-body *{pointer-events:none}.rev-body audio{pointer-events:auto}
+.rev-row{display:flex;gap:8px;flex-wrap:wrap}.rev-row button{flex:1 1 auto}.rev-hint{font-size:12px;opacity:.7;margin-top:6px}
+.rev-nav{margin-left:6px}`;
+  const $c = (t, a = {}, h = '') => { const e = document.createElement(t); Object.assign(e, a); if (h) e.innerHTML = h; return e };
+  function setup(c) {
+    cfg = c;
+    document.head.appendChild($c('style', {}, css));
+    panel = $c('div', { className: 'card rev-p', hidden: true });
+    panel.innerHTML = `<div class="rev-h"><b>見直し</b><span class="rev-pos"></span><span class="rev-v"></span><span class="rev-ch"></span></div>
+<div class="rev-body"></div>
+<div class="rev-row"><button class="rev-prev">← 前の問題</button><button class="rev-next">次の問題 →</button></div>
+<div class="rev-row" style="margin-top:8px"><button class="rev-flip">○×を入れ替える</button><button class="rev-close">見直しをやめる</button></div>
+<div class="rev-hint">キーボード：← 前　→ 次　Esc やめる</div>`;
+    const play = document.getElementById(c.play);
+    play.parentNode.insertBefore(panel, play);
+    panel.querySelector('.rev-prev').onclick = () => go(-1);
+    panel.querySelector('.rev-next').onclick = () => go(1);
+    panel.querySelector('.rev-flip').onclick = flip;
+    panel.querySelector('.rev-close').onclick = () => close();
+    const add = (list, label, at) => (list || []).forEach(x => { const [sel, cls] = [].concat(x); const p = document.querySelector(sel); if (!p) return;
+      const b = $c('button', { className: (cls || '') + ' rev-nav rev-back', textContent: label }); b.onclick = () => open(at()); p.appendChild(b) });
+    add(c.backIn, '← 前の問題', () => H.length - 1);
+    add(c.resIn, '1問ずつ見直す', () => 0);
+    upd();
+    window.addEventListener('keydown', key, true);
+  }
+  function upd() { document.querySelectorAll('.rev-back').forEach(b => b.disabled = !H.length) }
+  function reset() { H = []; if (!panel.hidden) close(true); upd() }
+  function push(el, ok, data) {
+    const n = el.cloneNode(true);
+    const src = el.querySelectorAll('input,textarea'), dst = n.querySelectorAll('input,textarea');
+    src.forEach((s, j) => { const d = dst[j]; if (s.tagName === 'TEXTAREA') d.textContent = s.value; else if (s.type === 'checkbox' || s.type === 'radio') { if (s.checked) d.setAttribute('checked', '') } else d.setAttribute('value', s.value) });
+    n.querySelectorAll((cfg.strip || []).concat('.rev-nav').join(',')).forEach(x => x.remove());
+    n.removeAttribute('id'); n.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+    n.querySelectorAll('[autofocus]').forEach(x => x.removeAttribute('autofocus'));
+    const w = $c('div'); w.appendChild(n);
+    H.push({ node: w, ok, orig: ok, data }); upd();
+  }
+  function open(n) {
+    if (!H.length) return;
+    if (panel.hidden) {
+      saved = [...panel.parentNode.children].filter(x => x !== panel && x.tagName !== 'SCRIPT' && getComputedStyle(x).display !== 'none').map(x => [x, x.style.display]);
+      saved.forEach(([x]) => x.style.display = 'none');
+      panel.hidden = false;
+    }
+    i = Math.max(0, Math.min(n, H.length - 1)); render(); window.scrollTo(0, 0);
+  }
+  function render() {
+    const h = H[i];
+    panel.querySelector('.rev-pos').textContent = `${i + 1}問目（解いた ${H.length}問のうち）`;
+    const v = panel.querySelector('.rev-v'); v.className = 'rev-v ' + (h.ok ? 'ok' : 'ng'); v.textContent = h.ok ? '記録：○' : '記録：×';
+    panel.querySelector('.rev-ch').textContent = h.ok !== h.orig ? '（入れ替えた）' : '';
+    panel.querySelector('.rev-body').replaceChildren(h.node);
+    panel.querySelector('.rev-prev').disabled = i === 0;
+    panel.querySelector('.rev-next').textContent = i === H.length - 1 ? (cfg.backLabel ? cfg.backLabel() : '元の画面に戻る') + ' →' : '次の問題 →';
+  }
+  function go(d) { if (i + d >= H.length) return close(); if (i + d < 0) return; i += d; render() }
+  function flip() { const h = H[i]; h.ok = !h.ok; cfg.flip && cfg.flip(h.data, h.ok); render() }
+  function close(quiet) {
+    panel.hidden = true; saved.forEach(([x, d]) => x.style.display = d); saved = [];
+    if (!quiet && cfg.onClose) cfg.onClose();
+  }
+  function key(e) {
+    if (!panel || e.isComposing) return;
+    if (!panel.hidden) {
+      if (e.key === 'ArrowLeft') go(-1);
+      else if (e.key === 'ArrowRight' || e.key === 'Enter') go(1);
+      else if (e.key === 'Escape') close();
+      else return e.stopPropagation();
+      e.preventDefault(); e.stopPropagation(); return;
+    }
+    if (e.key !== 'ArrowLeft' || !H.length) return;
+    const t = document.activeElement; if (t && (t.tagName === 'INPUT' && !['radio', 'checkbox'].includes(t.type) || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+    if (cfg.ready && !cfg.ready()) return;
+    e.preventDefault(); e.stopPropagation(); open(H.length - 1);
+  }
+  return { setup, reset, push, open, close, get open_() { return !panel.hidden } };
+})();
+
 /* ================= データ ================= */
 // 文法：［A / B］が選択肢、_______ は空所（opts で選択肢を指定）
 const GRAMMAR = {
@@ -542,7 +630,7 @@ function updateCount(){
 }
 updateCount();
 
-let Q=[], idx=0, score=0, wrongs=[], answered=false, mode="choice", dir="ej";
+let Q=[], idx=0, score=0, wrongs=[], answered=false, mode="choice", dir="ej", lastOk=false, lastYour="", pushed=-1;
 
 function allQuestions(ids){ return RANGES.filter(r=>ids.includes(r.id)).flatMap(r=>r.build()); }
 function start(list){
@@ -550,7 +638,7 @@ function start(list){
   const order = radio("order");
   if (order==="rand") list = shuffle(list); else if (order==="weak") list = weakSort(list);
   const num = radio("num"); if (num!=="all") list = list.slice(0, +num);
-  Q=list; idx=0; score=0; wrongs=[];
+  Q=list; idx=0; score=0; wrongs=[]; pushed=-1; REV.reset();
   show("quiz"); render();
 }
 function show(id){ for (const s of ["setup","quiz","result"]) $(s).classList.toggle("hidden", s!==id); window.scrollTo(0,0); }
@@ -636,6 +724,7 @@ function check(giveUp){
   judge(ok, giveUp?"（わからない）":v);
 }
 function judge(ok, your){
+  lastOk=ok; lastYour=your;
   const w = loadWrong();
   if (ok){ score++; w.delete(cur.id); } else { wrongs.push({q:cur, your}); w.add(cur.id); }
   saveWrong(w);
@@ -648,8 +737,10 @@ function judge(ok, your){
   $("nextBtn").classList.remove("hidden");
   if (mode==="choice") $("nextBtn").focus();
 }
-function next(){ if(!answered) return; idx++; if (idx>=Q.length) finish(); else render(); }
+function pushRev(){ if(answered && idx<Q.length && pushed!==idx){ REV.push($("pcard"), lastOk, {q:cur, your:lastYour}); pushed=idx; } }
+function next(){ if(!answered) return; pushRev(); idx++; if (idx>=Q.length) finish(); else render(); }
 function finish(){
+  pushRev();
   const done = idx + (answered && idx<Q.length ? 1 : 0);
   const total = Math.min(done, Q.length);
   show("result");
@@ -662,6 +753,14 @@ function finish(){
   $("rwrong").innerHTML = wrongs.map(w=>`<li><div class="no">${esc(w.q.tag)}</div><div>${w.q.hint&&!w.q.vocab?esc(w.q.hint)+"　":""}${w.q.full}</div><div class="your">あなたの答え：${esc(w.your)}</div><div class="your">${statText(st[w.q.id])}</div></li>`).join("");
 }
 
+REV.setup({play:'quiz',backIn:[['#quiz .top>span','linkbtn']],resIn:[['#result .actions','btn ghost']],strip:['#nextBtn'],
+  ready:()=>!$('quiz').classList.contains('hidden')||!$('result').classList.contains('hidden'),
+  backLabel:()=>$('result').classList.contains('hidden')?'解いている問題に戻る':'結果に戻る',
+  flip:(d,ok)=>{const q=d.q;score+=ok?1:-1;const w=loadWrong();ok?w.delete(q.id):w.add(q.id);saveWrong(w);
+    wrongs=wrongs.filter(x=>x.q.id!==q.id);if(!ok)wrongs.push({q,your:d.your});
+    const st=loadStats(),r=st[q.id];if(r){if(ok){if(r.ng>0)r.ng--;r.ok++}else{if(r.ok>0)r.ok--;r.ng++}saveStats(st)}
+    $("qscore").textContent=`正解 ${score}`},
+  onClose:()=>{if(!$('result').classList.contains('hidden'))finish()}});
 document.addEventListener("keydown",e=>{
   if ($("quiz").classList.contains("hidden")) return;
   if (e.target.tagName==="INPUT") return;

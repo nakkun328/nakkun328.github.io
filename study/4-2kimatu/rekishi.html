@@ -122,7 +122,7 @@ a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;wh
 </div>
 
 <div id="play" class="hidden">
-  <div class="card">
+  <div class="card" id="pcard">
     <div class="bar"><div id="pb"></div></div>
     <div class="meta"><span id="pos"></span><span id="qcat"></span><span id="qst"></span></div>
     <div class="q" id="qt"></div>
@@ -130,7 +130,7 @@ a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;wh
     <div id="flash">
       <div id="back" class="hidden"><div class="ans" id="qa"></div></div>
       <div class="row" id="b1"><button class="primary" id="show">答えを見る <kbd>Space</kbd></button></div>
-      <div class="row hidden" id="b2"><button class="okb" id="ok">○ 言えた <kbd>J</kbd></button><button class="ngb" id="ng">× 言えなかった <kbd>F</kbd></button></div>
+      <div class="row hidden" id="b2"><button class="okb" id="ok">○ 言えた <kbd>F</kbd></button><button class="ngb" id="ng">× 言えなかった <kbd>J</kbd></button></div>
     </div>
     <!-- 4択 -->
     <div id="mc" class="hidden"><div id="opts"></div></div>
@@ -146,7 +146,7 @@ a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;wh
     <div class="note hidden" id="qn"></div>
     <div class="row hidden" id="pgrow" style="margin-top:8px"><a class="pg" id="pglink"></a></div>
     <div class="row hidden" id="nextrow"><button class="primary" id="next">次へ <kbd>Enter</kbd></button><button id="fix" class="hidden">○にする（表記ゆれ）</button></div>
-    <div class="row"><button id="quit">やめる</button></div>
+    <div class="row" id="quitrow"><button id="quit">やめる</button></div>
   </div>
 </div>
 
@@ -162,7 +162,7 @@ a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;wh
     <h2>結果</h2>
     <div class="big" id="score"></div>
     <ol class="wl" id="miss"></ol>
-    <div class="row"><button class="primary" id="again">×だけもう一回</button><button id="home">最初に戻る</button></div>
+    <div class="row" id="resrow"><button class="primary" id="again">×だけもう一回</button><button id="home">最初に戻る</button></div>
   </div>
 </div>
 </div>
@@ -171,6 +171,94 @@ a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;wh
   <div class="doc-body" id="docBody"></div>
 </div>
 <script>
+/* ---- 前の問題を見直す（共通部品） ----
+ REV.setup({play, res, flip(data, ok), onClose, strip})
+ REV.reset()                 出題を始めるとき
+ REV.push(cardEl, ok, data)  次の問題へ進む直前（答えが出ている状態の画面を写す）
+*/
+const REV = (() => {
+  let H = [], i = -1, cfg = {}, panel, saved = [];
+  const css = `.rev-p{margin-bottom:14px}.rev-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:14px}
+.rev-h b{font-size:15px}.rev-v{font-weight:700;padding:2px 10px;border-radius:8px}.rev-v.ok{color:#1f8a4c;background:#e6f4ec}.rev-v.ng{color:#c0392b;background:#fbeaea}
+.rev-body{border:1px dashed #b9b6ad;border-radius:12px;padding:10px;margin-bottom:10px}.rev-body *{pointer-events:none}.rev-body audio{pointer-events:auto}
+.rev-row{display:flex;gap:8px;flex-wrap:wrap}.rev-row button{flex:1 1 auto}.rev-hint{font-size:12px;opacity:.7;margin-top:6px}
+.rev-nav{margin-left:6px}`;
+  const $c = (t, a = {}, h = '') => { const e = document.createElement(t); Object.assign(e, a); if (h) e.innerHTML = h; return e };
+  function setup(c) {
+    cfg = c;
+    document.head.appendChild($c('style', {}, css));
+    panel = $c('div', { className: 'card rev-p', hidden: true });
+    panel.innerHTML = `<div class="rev-h"><b>見直し</b><span class="rev-pos"></span><span class="rev-v"></span><span class="rev-ch"></span></div>
+<div class="rev-body"></div>
+<div class="rev-row"><button class="rev-prev">← 前の問題</button><button class="rev-next">次の問題 →</button></div>
+<div class="rev-row" style="margin-top:8px"><button class="rev-flip">○×を入れ替える</button><button class="rev-close">見直しをやめる</button></div>
+<div class="rev-hint">キーボード：← 前　→ 次　Esc やめる</div>`;
+    const play = document.getElementById(c.play);
+    play.parentNode.insertBefore(panel, play);
+    panel.querySelector('.rev-prev').onclick = () => go(-1);
+    panel.querySelector('.rev-next').onclick = () => go(1);
+    panel.querySelector('.rev-flip').onclick = flip;
+    panel.querySelector('.rev-close').onclick = () => close();
+    const add = (list, label, at) => (list || []).forEach(x => { const [sel, cls] = [].concat(x); const p = document.querySelector(sel); if (!p) return;
+      const b = $c('button', { className: (cls || '') + ' rev-nav rev-back', textContent: label }); b.onclick = () => open(at()); p.appendChild(b) });
+    add(c.backIn, '← 前の問題', () => H.length - 1);
+    add(c.resIn, '1問ずつ見直す', () => 0);
+    upd();
+    window.addEventListener('keydown', key, true);
+  }
+  function upd() { document.querySelectorAll('.rev-back').forEach(b => b.disabled = !H.length) }
+  function reset() { H = []; if (!panel.hidden) close(true); upd() }
+  function push(el, ok, data) {
+    const n = el.cloneNode(true);
+    const src = el.querySelectorAll('input,textarea'), dst = n.querySelectorAll('input,textarea');
+    src.forEach((s, j) => { const d = dst[j]; if (s.tagName === 'TEXTAREA') d.textContent = s.value; else if (s.type === 'checkbox' || s.type === 'radio') { if (s.checked) d.setAttribute('checked', '') } else d.setAttribute('value', s.value) });
+    n.querySelectorAll((cfg.strip || []).concat('.rev-nav').join(',')).forEach(x => x.remove());
+    n.removeAttribute('id'); n.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+    n.querySelectorAll('[autofocus]').forEach(x => x.removeAttribute('autofocus'));
+    const w = $c('div'); w.appendChild(n);
+    H.push({ node: w, ok, orig: ok, data }); upd();
+  }
+  function open(n) {
+    if (!H.length) return;
+    if (panel.hidden) {
+      saved = [...panel.parentNode.children].filter(x => x !== panel && x.tagName !== 'SCRIPT' && getComputedStyle(x).display !== 'none').map(x => [x, x.style.display]);
+      saved.forEach(([x]) => x.style.display = 'none');
+      panel.hidden = false;
+    }
+    i = Math.max(0, Math.min(n, H.length - 1)); render(); window.scrollTo(0, 0);
+  }
+  function render() {
+    const h = H[i];
+    panel.querySelector('.rev-pos').textContent = `${i + 1}問目（解いた ${H.length}問のうち）`;
+    const v = panel.querySelector('.rev-v'); v.className = 'rev-v ' + (h.ok ? 'ok' : 'ng'); v.textContent = h.ok ? '記録：○' : '記録：×';
+    panel.querySelector('.rev-ch').textContent = h.ok !== h.orig ? '（入れ替えた）' : '';
+    panel.querySelector('.rev-body').replaceChildren(h.node);
+    panel.querySelector('.rev-prev').disabled = i === 0;
+    panel.querySelector('.rev-next').textContent = i === H.length - 1 ? (cfg.backLabel ? cfg.backLabel() : '元の画面に戻る') + ' →' : '次の問題 →';
+  }
+  function go(d) { if (i + d >= H.length) return close(); if (i + d < 0) return; i += d; render() }
+  function flip() { const h = H[i]; h.ok = !h.ok; cfg.flip && cfg.flip(h.data, h.ok); render() }
+  function close(quiet) {
+    panel.hidden = true; saved.forEach(([x, d]) => x.style.display = d); saved = [];
+    if (!quiet && cfg.onClose) cfg.onClose();
+  }
+  function key(e) {
+    if (!panel || e.isComposing) return;
+    if (!panel.hidden) {
+      if (e.key === 'ArrowLeft') go(-1);
+      else if (e.key === 'ArrowRight' || e.key === 'Enter') go(1);
+      else if (e.key === 'Escape') close();
+      else return e.stopPropagation();
+      e.preventDefault(); e.stopPropagation(); return;
+    }
+    if (e.key !== 'ArrowLeft' || !H.length) return;
+    const t = document.activeElement; if (t && (t.tagName === 'INPUT' && !['radio', 'checkbox'].includes(t.type) || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+    if (cfg.ready && !cfg.ready()) return;
+    e.preventDefault(); e.stopPropagation(); open(H.length - 1);
+  }
+  return { setup, reset, push, open, close, get open_() { return !panel.hidden } };
+})();
+
 const Q=[{"c": "ワシントン体制", "q": "第一次大戦後、日本とアメリカの対立点を2つ", "a": "人種差別撤廃案の否決とアメリカでの日本人排斥問題、建艦問題（日本の八・八艦隊）", "n": "", "p": 1, "t": ""}, {"c": "ワシントン体制", "q": "第一次大戦後、イギリスが日本と対立した問題を2つ", "a": "日英同盟の継続問題、アジアでの権益", "n": "", "p": 1, "t": ""}, {"c": "ワシントン体制", "q": "ワシントン会議（1921〜）を提唱したアメリカ大統領は？", "a": "ハーディング", "n": "大統領の順：ウィルソン→ハーディング→クーリッジ→フーヴァー→F・ローズヴェルト", "p": 1, "t": "p"}, {"c": "ワシントン体制", "q": "米・日・英・仏が太平洋における権利の相互尊重を約束した条約（1921）は？", "a": "四カ国条約", "n": "→日英同盟の破棄", "p": 1, "t": ""}, {"c": "ワシントン体制", "q": "四カ国条約の結果、破棄された同盟は？", "a": "日英同盟", "n": "", "p": 1, "t": ""}, {"c": "ワシントン体制", "q": "中国の主権尊重・領土保全・門戸開放・機会均等を定めた条約（1922）は？", "a": "九カ国条約", "n": "ノートでは「九カ国同盟」と書いている", "p": 1, "t": ""}, {"c": "ワシントン体制", "q": "九カ国条約の結果、破棄された日米の協定は？", "a": "石井・ランシング協定", "n": "日本は中国に山東省の利権を返還", "p": 1, "t": ""}, {"c": "ワシントン体制", "q": "九カ国条約の結果、日本が中国に返還したものは？", "a": "山東省の利権", "n": "", "p": 1, "t": ""}, {"c": "ワシントン体制", "q": "主力艦の保有を制限した条約（1922）は？", "a": "ワシントン海軍軍縮条約", "n": "", "p": 1, "t": ""}, {"c": "ワシントン体制", "q": "ワシントン海軍軍縮条約の主力艦保有比率 米：英：日：仏：伊", "a": "5：5：3：1.67：1.67", "n": "日本は7割を希望したが、妥協して6割に", "p": 1, "t": ""}, {"c": "ワシントン体制", "q": "ワシントン会議（1921〜）への参加を決め、国際協調を進めた日本の内閣は？", "a": "原敬内閣", "n": "軍拡の負担と国際的孤立を避けるため。原敬は会議開会直前に暗殺され、会議中は高橋是清内閣", "p": 1, "t": "k"}, {"c": "日本の対応", "q": "ワシントン体制下の軍縮を主導した内閣は？", "a": "加藤友三郎内閣", "n": "陸相山梨半造の軍縮は不徹底に終わる", "p": 2, "t": "k"}, {"c": "日本の対応", "q": "4個師団を削減し、その費用で軍の近代化を進めた1925年の軍縮を何という", "a": "宇垣軍縮", "n": "陸相宇垣一成", "p": 2, "t": ""}, {"c": "日本の対応", "q": "ワシントン体制下で米英と協調し、中国の内政に干渉しない外交を何という", "a": "協調外交（幣原外交）", "n": "外相は幣原喜重郎。海軍艦隊派・陸軍・右翼は反発", "p": 2, "t": ""}, {"c": "日本の対応", "q": "協調外交（幣原外交）を進めた外相は？", "a": "幣原喜重郎", "n": "", "p": 2, "t": "p"}, {"c": "国際協調", "q": "戦争の放棄を規定した条約（1928）は？", "a": "不戦条約", "n": "自衛はOK、制裁手段の規定なし", "p": 2, "t": ""}, {"c": "国際協調", "q": "補助艦の保有量を制限した条約（1930）は？", "a": "ロンドン海軍軍縮条約", "n": "", "p": 2, "t": ""}, {"c": "国際協調", "q": "ロンドン海軍軍縮条約に調印した日本の首相は？", "a": "浜口雄幸", "n": "海軍軍令部が反対", "p": 2, "t": "p"}, {"c": "国際協調", "q": "ロンドン海軍軍縮条約の調印で起こった問題（軍の指揮権を内閣が勝手に侵したと非難）", "a": "統帥権干犯問題", "n": "", "p": 2, "t": ""}, {"c": "アジアの民族運動", "q": "第一次大戦後、オスマン帝国が結ばされ、英・仏・伊などに分割占領された条約は？", "a": "セーヴル条約", "n": "", "p": 3, "t": ""}, {"c": "アジアの民族運動", "q": "アンカラ政府を樹立したトルコの軍人は？", "a": "ムスタファ＝ケマル", "n": "", "p": 3, "t": "p"}, {"c": "アジアの民族運動", "q": "1922年のスルタン制廃止から始まったトルコの改革を何という", "a": "トルコ革命", "n": "アラビア文字廃止・ローマ字採用など", "p": 3, "t": ""}, {"c": "アジアの民族運動", "q": "1923年、トルコが領土を回復し、トルコ共和国成立につながった条約は？", "a": "ローザンヌ条約", "n": "", "p": 3, "t": ""}, {"c": "アジアの民族運動", "q": "20世紀初頭、イギリスはインドの民族運動を分断するため、何教徒と何教徒を分割統治したか", "a": "ヒンドゥー教徒とイスラーム教徒", "n": "ヒンドゥー教徒中心は国民会議", "p": 3, "t": ""}, {"c": "アジアの民族運動", "q": "1919年、イギリスがインドの民族運動を弾圧するために出した法律は？", "a": "ローラット法", "n": "第一次大戦では自治の約束でインドは協力していた", "p": 3, "t": ""}, {"c": "アジアの民族運動", "q": "ローラット法に対し非暴力・不服従で抵抗した人物は？", "a": "ガンディー", "n": "", "p": 3, "t": "p"}, {"c": "アジアの民族運動", "q": "1929年、国民会議がネルーの主導で宣言した完全独立を何という", "a": "プールナ＝スワラージ", "n": "", "p": 3, "t": ""}, {"c": "アジアの民族運動", "q": "1935年、インドに不完全な自治を導入した法律は？", "a": "インド統治法", "n": "", "p": 3, "t": ""}, {"c": "アジアの民族運動", "q": "インドネシア国民党を率い、非暴力による独立を目指した人物は？", "a": "スカルノ", "n": "共産党の武装蜂起は失敗", "p": 3, "t": "p"}, {"c": "アジアの民族運動", "q": "1934年、アメリカがフィリピンに約束したことは？", "a": "10年後の独立", "n": "世界恐慌の影響（ブロック経済）", "p": 3, "t": ""}, {"c": "アジアの民族運動", "q": "1930年、ホー＝チ＝ミンを中心に結成された党は？", "a": "インドシナ共産党", "n": "ベトナム", "p": 4, "t": ""}, {"c": "中国", "q": "1920年代の中国で口語文学が広がり、大衆に革命思想が広まった運動は？", "a": "新文化運動", "n": "", "p": 4, "t": ""}, {"c": "中国", "q": "中国国民党（1919）の結成者は？", "a": "孫文", "n": "", "p": 4, "t": "p"}, {"c": "中国", "q": "中国共産党（1921）の結成者は？", "a": "陳独秀", "n": "", "p": 4, "t": "p"}, {"c": "中国", "q": "1924年、孫文の働きかけで国民党と共産党が手を結んだことを何という", "a": "第1次国共合作", "n": "打倒軍閥を掲げる", "p": 4, "t": ""}, {"c": "中国", "q": "1926年に北伐を開始した人物は？", "a": "蒋介石", "n": "", "p": 4, "t": "p"}, {"c": "中国", "q": "1927年、蒋介石が起こした反共クーデタの結果は？", "a": "国共分裂（第1次国共合作の崩壊）", "n": "上海クーデタ", "p": 4, "t": ""}, {"c": "中国", "q": "1928年、北伐が終了して何が成立したか", "a": "国民政府による中国統一", "n": "", "p": 4, "t": ""}, {"c": "戦間期の経済", "q": "1920年代のアメリカの好景気を何という", "a": "黄金の20年代", "n": "債権国となり金がアメリカに集中", "p": 4, "t": ""}, {"c": "戦間期の経済", "q": "1919年にアメリカが復帰した通貨制度は？", "a": "金本位制", "n": "", "p": 4, "t": ""}, {"c": "戦間期の経済", "q": "1920年代アメリカで広がった生活：耐久消費財を何で分割払いしたか", "a": "クレジット（ローン）", "n": "家・車・電化製品。大衆娯楽は映画・ラジオ", "p": 4, "t": ""}, {"c": "戦間期の経済", "q": "1924年、アメリカがドイツの賠償支払いを助けるために出した案は？", "a": "ドーズ案", "n": "1929年はヤング案", "p": 4, "t": ""}, {"c": "戦間期の経済", "q": "1929年に出された、ドイツの賠償を軽減する案は？", "a": "ヤング案", "n": "", "p": 4, "t": ""}, {"c": "戦間期の経済", "q": "「世界の銀行」から転落し、1925年に金本位制に復帰した国は？", "a": "イギリス", "n": "1928年に大戦前の経済水準を回復", "p": 5, "t": ""}, {"c": "戦間期の経済", "q": "フランスがドイツの賠償金とともに、鉄鋼・石炭で復興に使った地方は？", "a": "アルザス＝ロレーヌ地方", "n": "1928年に金本位制復帰（戦前の1/5の平価）", "p": 5, "t": ""}, {"c": "戦間期の経済", "q": "1923年、賠償金未払いを口実にフランスとベルギーが占領したドイツの地域は？", "a": "ルール工業地帯", "n": "ノートでは「復帰」と書いているが「占領」", "p": 5, "t": ""}, {"c": "戦間期の経済", "q": "ドイツの激しいインフレを収束させた新紙幣は？", "a": "レンテンマルク", "n": "1923年", "p": 5, "t": ""}, {"c": "戦間期の経済", "q": "ヤング案（1929）でも、ドイツが賠償金を払えなくなった原因は？", "a": "世界恐慌", "n": "", "p": 5, "t": ""}, {"c": "日本の経済", "q": "第一次大戦後、欧州製品がアジア市場に戻り、輸出が減って起こった恐慌（1920〜）は？", "a": "戦後恐慌", "n": "1919年から輸入超過", "p": 6, "t": ""}, {"c": "日本の経済", "q": "1923年の関東大震災で起こった恐慌は？", "a": "震災恐慌", "n": "", "p": 6, "t": ""}, {"c": "日本の経済", "q": "関東大震災で支払い不能になった手形を日銀が補償した。この手形を何という", "a": "震災手形", "n": "不良債権が混じり、経営の悪い企業が生き残る", "p": 6, "t": ""}, {"c": "日本の経済", "q": "1927年、第1次若槻内閣の蔵相の失言から始まった恐慌は？", "a": "金融恐慌", "n": "中小銀行で取り付け騒ぎ", "p": 6, "t": ""}, {"c": "日本の経済", "q": "金融恐慌のきっかけとなる失言をした蔵相は？", "a": "片岡直温", "n": "", "p": 6, "t": "p"}, {"c": "日本の経済", "q": "金融恐慌で倒産し、台湾銀行の信用不安を招いた会社は？", "a": "鈴木商店", "n": "台湾銀行は鈴木商店に多額の融資", "p": 6, "t": ""}, {"c": "日本の経済", "q": "若槻内閣の台湾銀行救済を妨害した機関は？", "a": "枢密院", "n": "", "p": 6, "t": ""}, {"c": "日本の経済", "q": "金融恐慌を収めるため、田中義一内閣が出した支払い猶予令を何という", "a": "モラトリアム", "n": "→大銀行・財閥の独占拡大", "p": 6, "t": ""}, {"c": "日本の経済", "q": "1929年に金解禁を決定した内閣は？", "a": "浜口雄幸内閣", "n": "蔵相は井上準之助", "p": 6, "t": "k"}, {"c": "日本の経済", "q": "金解禁を行った蔵相は？", "a": "井上準之助", "n": "緊縮財政＝井上デフレ", "p": 6, "t": "p"}, {"c": "日本の経済", "q": "金解禁とは何への復帰か", "a": "金本位制", "n": "旧平価で実施", "p": 6, "t": ""}, {"c": "日本の経済", "q": "金解禁の前提政策を3つ", "a": "緊縮財政（井上デフレ）、欧米との協調、社会政策の実施", "n": "", "p": 6, "t": ""}, {"c": "日本の経済", "q": "金解禁（1930年1月実施）の直後に起こった恐慌は？", "a": "昭和恐慌", "n": "世界恐慌下で他国は金本位制を離脱していた", "p": 7, "t": ""}, {"c": "日本の経済", "q": "1931年12月、金輸出を再禁止した内閣と蔵相は？", "a": "犬養毅内閣・蔵相高橋是清", "n": "→管理通貨制度へ、円安が進む", "p": 7, "t": "k"}, {"c": "日本の経済", "q": "金輸出再禁止後に移行した通貨制度は？", "a": "管理通貨制度", "n": "", "p": 7, "t": ""}, {"c": "世界恐慌", "q": "世界恐慌の始まり（1929年10月24日）に何が起こったか", "a": "ニューヨークのウォール街で株価が大暴落した", "n": "「暗黒の木曜日」", "p": 7, "t": ""}, {"c": "世界恐慌", "q": "1929年10月24日の株価大暴落を何と呼ぶか", "a": "暗黒の木曜日", "n": "", "p": 7, "t": ""}, {"c": "世界恐慌", "q": "世界恐慌でアメリカの工業生産（1929年＝100）は1932年にいくつまで下がったか", "a": "52", "n": "1932年失業率25%、1933年2月全銀行が営業停止", "p": 7, "t": ""}, {"c": "世界恐慌", "q": "各国が関税を引き上げて作った、自国と植民地の排他的な経済圏を何という", "a": "ブロック経済（ブロック経済圏）", "n": "領域内は関税廃止・共通通貨、外には高い関税", "p": 7, "t": ""}, {"c": "世界恐慌", "q": "世界恐慌でアメリカの経済が減退し、日本で輸出が減った産品は？", "a": "生糸", "n": "農村が打撃を受けた", "p": 7, "t": ""}, {"c": "世界恐慌", "q": "1931年、東北を中心とした大凶作で起こった恐慌は？", "a": "農業恐慌", "n": "1930年は豊作で米価暴落", "p": 8, "t": ""}, {"c": "世界恐慌", "q": "ブロック経済で、植民地を多く持つ国と持たない国をそれぞれ何と呼んだか", "a": "持てる国／持たざる国", "n": "", "p": 8, "t": ""}, {"c": "世界恐慌", "q": "イギリスがつくった最初のブロック経済圏は？", "a": "スターリング＝ブロック", "n": "フランスはフラン＝ブロック", "p": 8, "t": ""}, {"c": "世界恐慌", "q": "ブロック経済を形成できなかった「持たざる国」を3つ", "a": "ドイツ・イタリア・日本", "n": "", "p": 8, "t": ""}, {"c": "世界恐慌", "q": "赤字国債による積極財政で円安を進めた日本の財政政策を何という", "a": "高橋財政", "n": "", "p": 8, "t": ""}, {"c": "世界恐慌", "q": "円安で綿製品の輸出を伸ばした日本は、外国から何と批判されたか", "a": "ソーシャル・ダンピング", "n": "人件費を不当に下げた安売りで輸出", "p": 8, "t": ""}, {"c": "世界恐慌", "q": "1931年に起こり、満州国建国→円ブロック形成につながった事件は？", "a": "満州事変", "n": "", "p": 8, "t": ""}, {"c": "世界恐慌", "q": "1933年にアメリカ大統領となり、ニューディール政策を行ったのは？", "a": "フランクリン＝ローズヴェルト", "n": "", "p": 8, "t": "p"}, {"c": "世界恐慌", "q": "公共事業による失業者救済を行ったアメリカの政策は？", "a": "ニューディール政策", "n": "1934年ドル＝ブロック形成", "p": 8, "t": ""}, {"c": "世界恐慌", "q": "世界恐慌の影響を受けなかった国は？", "a": "ソ連", "n": "社会主義経済は世界経済から孤立していた", "p": 9, "t": ""}, {"c": "世界恐慌", "q": "1928年からソ連で始まった計画経済は？", "a": "第1次5カ年計画", "n": "重工業の発展・農業集団化・スターリン独裁の進展", "p": 9, "t": ""}, {"c": "ファシズム", "q": "第一次大戦後に現れた、一党独裁・反対者の弾圧・反共・排外主義を特徴とする全体主義的な政治理念は？", "a": "ファシズム", "n": "持たざる国による対外侵略・植民地再分割", "p": 9, "t": ""}, {"c": "ファシズム", "q": "イタリアでファシスト党を率いた人物は？", "a": "ムッソリーニ", "n": "ドイツはヒトラーのナチ党", "p": 9, "t": "p"}, {"c": "ファシズム", "q": "1922年、ムッソリーニが首相になるきっかけとなった行動は？", "a": "ローマ進軍", "n": "", "p": 9, "t": ""}, {"c": "ファシズム", "q": "1924年にイタリアが併合した都市は？", "a": "フィウメ", "n": "", "p": 9, "t": ""}, {"c": "ファシズム", "q": "1935年にイタリアが侵攻し、36年に併合した国は？", "a": "エチオピア", "n": "国際連盟の経済制裁は石油が含まれず不十分", "p": 9, "t": ""}, {"c": "ファシズム", "q": "エチオピア侵攻に対する国際連盟の経済制裁が不十分に終わった理由は？", "a": "石油が制裁に含まれなかったから", "n": "", "p": 9, "t": ""}, {"c": "ファシズム", "q": "1936年、イタリアとドイツが連携するきっかけとなった内戦は？", "a": "スペイン内戦", "n": "イタリアは1937年に国際連盟脱退", "p": 9, "t": ""}, {"c": "ファシズム", "q": "ナチ党の正式名称は？", "a": "国民社会主義ドイツ労働者党", "n": "1932年に第1党", "p": 10, "t": ""}, {"c": "ファシズム", "q": "1933年、ナチ党の一党独裁を確立し議会制民主主義を終わらせた法律は？", "a": "全権委任法", "n": "同年ヒトラーが首相に", "p": 10, "t": ""}, {"c": "ファシズム", "q": "1934年、ヒンデンブルク大統領の死後、ヒトラーが就いた地位は？", "a": "総統", "n": "", "p": 10, "t": ""}, {"c": "ファシズム", "q": "1935年にドイツが行った、軍備を世界に主張する宣言は？", "a": "再軍備宣言", "n": "", "p": 10, "t": ""}, {"c": "ファシズム", "q": "ナチス・ドイツが公共事業として建設した高速道路は？", "a": "アウトバーン", "n": "", "p": 10, "t": ""}, {"c": "ファシズム", "q": "ナチス・ドイツでユダヤ人などを弾圧した秘密警察は？", "a": "ゲシュタポ", "n": "ユダヤ人を強制収容所へ", "p": 10, "t": ""}, {"c": "ファシズム", "q": "1936年、ドイツが軍を進めた非武装地帯は？", "a": "ラインラント", "n": "ヴェルサイユ体制の打破（1933年国際連盟脱退）", "p": 10, "t": ""}, {"c": "日本の全体主義", "q": "軍部や政友会が幣原外交を何と批判したか", "a": "軟弱外交", "n": "満蒙利権を守るため積極外交を主張", "p": 10, "t": ""}, {"c": "日本の全体主義", "q": "1927〜29年、中国への積極外交を行った首相（外相を兼任）は？", "a": "田中義一", "n": "", "p": 10, "t": "p"}, {"c": "日本の全体主義", "q": "田中外交の時期、日本が支援していた東北の軍閥は？", "a": "張作霖", "n": "", "p": 11, "t": "p"}, {"c": "日本の全体主義", "q": "1927〜28年、蒋介石の北伐に対して田中内閣が行った出兵は？", "a": "山東出兵", "n": "中国で排日運動→対中貿易に影響", "p": 11, "t": ""}, {"c": "日本の全体主義", "q": "1928年、北伐が満州に及ぶのを恐れて日本（関東軍）が起こした事件は？", "a": "張作霖爆殺事件", "n": "日本では「満州某重大事件」と呼ばれた", "p": 11, "t": ""}, {"c": "日本の全体主義", "q": "張作霖爆殺事件は日本国内で何と呼ばれたか", "a": "満州某重大事件", "n": "", "p": 11, "t": ""}, {"c": "日本の全体主義", "q": "張作霖の子で、国民政府に合流（中国統一）したのは？", "a": "張学良", "n": "", "p": 11, "t": "p"}, {"c": "日本の全体主義", "q": "1931年の三月事件・十月事件は何を目指したものか", "a": "クーデタによる国家改造（未遂）", "n": "陸軍将校（桜会）", "p": 11, "t": ""}, {"c": "日本の全体主義", "q": "1932年、井上準之助らが暗殺された事件は？", "a": "血盟団事件", "n": "", "p": 11, "t": ""}, {"c": "日本の全体主義", "q": "1932年、首相犬養毅が暗殺された事件は？", "a": "五・一五事件", "n": "", "p": 11, "t": ""}, {"c": "日本の全体主義", "q": "1933年、京都帝大の滝川幸辰が休職処分を受けた学問弾圧は？", "a": "滝川事件（滝川問題）", "n": "", "p": 11, "t": ""}, {"c": "日本の全体主義", "q": "1935年、美濃部達吉の学説が攻撃された問題は？", "a": "天皇機関説問題", "n": "", "p": 11, "t": ""}, {"c": "日本の全体主義", "q": "1933年、虐殺されたプロレタリア作家は？", "a": "小林多喜二", "n": "社会主義者の「転向」→国家主義へ", "p": 11, "t": "p"}, {"c": "日本の全体主義", "q": "1936年に起こり、以後軍部主導の政治になった事件は？", "a": "二・二六事件", "n": "軍部大臣現役武官制の復活", "p": 11, "t": ""}, {"c": "日本の全体主義", "q": "二・二六事件の後に復活した制度は？", "a": "軍部大臣現役武官制", "n": "", "p": 11, "t": ""}, {"c": "満州事変", "q": "満州事変のきっかけとなった1931年の事件は？", "a": "柳条湖事件", "n": "「満蒙は我が国の生命線」と危機感をあおる", "p": 12, "t": ""}, {"c": "満州事変", "q": "1932年、日本が満州国を承認した文書は？", "a": "日満議定書", "n": "", "p": 12, "t": ""}, {"c": "満州事変", "q": "国際連盟が満州に派遣した調査団は？", "a": "リットン調査団", "n": "報告を受け国際連盟は日本に満州撤兵を勧告", "p": 12, "t": ""}, {"c": "満州事変", "q": "1933年、日本が国際連盟を脱退したときの代表は？", "a": "松岡洋右", "n": "", "p": 12, "t": "p"}, {"c": "満州事変", "q": "1933年、日本と中国が結んだ休戦協定は？", "a": "塘沽停戦協定", "n": "非武装地帯を設置", "p": 12, "t": ""}, {"c": "日中戦争", "q": "1935年に日本が始めた、華北を国民政府から切り離す工作は？", "a": "華北分離工作", "n": "同年、中国共産党は人民戦線（反ファシズム）を呼びかけ", "p": 12, "t": ""}, {"c": "日中戦争", "q": "1936年、張学良が蒋介石を監禁し、共産党との連携を訴えた事件は？", "a": "西安事件", "n": "", "p": 12, "t": ""}, {"c": "日中戦争", "q": "1937年7月7日、日中戦争のきっかけとなった事件は？", "a": "盧溝橋事件", "n": "", "p": 12, "t": ""}, {"c": "日中戦争", "q": "盧溝橋事件の後、中国で国民党と共産党が再び手を結んだことを何という", "a": "第2次国共合作", "n": "抗日民族統一戦線を形成", "p": 12, "t": ""}, {"c": "日中戦争", "q": "南京を占領された国民政府が首都を移した都市は？", "a": "重慶", "n": "英米は援蒋ルートで中国を援助", "p": 12, "t": ""}, {"c": "日中戦争", "q": "英米が中国（蒋介石）を援助した物資輸送路を何という", "a": "援蒋ルート", "n": "日中戦争は泥沼化", "p": 12, "t": ""}, {"c": "日中戦争", "q": "1938年、戦争目的を「東亜新秩序の建設」とした声明は？", "a": "第二次近衛声明", "n": "近衛声明は3度", "p": 12, "t": ""}, {"c": "戦時統制", "q": "1938年、国民生活を戦争のために統制できるようにした法律は？", "a": "国家総動員法", "n": "", "p": 12, "t": ""}, {"c": "戦時統制", "q": "1940年、ドイツにならった政治体制を求めた運動は？", "a": "新体制運動", "n": "→大政翼賛会の発足", "p": 12, "t": ""}, {"c": "戦時統制", "q": "新体制運動の結果、1940年に発足した組織は？", "a": "大政翼賛会", "n": "大日本産業報国会なども（翼賛体制）", "p": 12, "t": ""}];
 const LS='rekishi_qa_stats_v1';
 Q.forEach((q,i)=>q.id=i);
@@ -235,8 +323,8 @@ function choices(q){
   return shuffle(out);
 }
 
-let L=[],k=0,miss=[],phase=0,cur=null,lastWrong=false;
-function start(list){L=list;k=0;miss=[];if(!L.length){alert('範囲を選んで');return}
+let L=[],k=0,miss=[],phase=0,cur=null,lastWrong=false,curOk=false;
+function start(list){L=list;k=0;miss=[];REV.reset();if(!L.length){alert('範囲を選んで');return}
   ['setup','res','sheet'].forEach(id=>$(id).classList.add('hidden'));$('play').classList.remove('hidden');show()}
 $('start').onclick=()=>{
   const p=ordered(pool());
@@ -257,15 +345,15 @@ function show(){
   if(m==='write'){$('inp').value='';$('inp').disabled=false;$('w1').classList.remove('hidden');$('wres').classList.add('hidden');setTimeout(()=>$('inp').focus(),0)}
 }
 function after(ok){
-  record(cur,ok);if(!ok){miss.push(cur);lastWrong=true}
+  record(cur,ok);curOk=ok;if(!ok){miss.push(cur);lastWrong=true}
   phase=1;$('qst').textContent=stTxt(cur);$('qcat').textContent=cur.c;
   if(cur.n)$('qn').classList.remove('hidden');if(cur.p&&DOC.length)$('pgrow').classList.remove('hidden');
   if(mode()!=='flash'){$('nextrow').classList.remove('hidden');}
 }
-function next(){k++;k<L.length?show():finish()}
+function next(){if(phase)REV.push($('pcard'),curOk,cur);k++;k<L.length?show():finish()}
 /* 一問一答 */
 function reveal(){if(phase)return;$('back').classList.remove('hidden');$('b1').classList.add('hidden');$('b2').classList.remove('hidden');if(cur.n)$('qn').classList.remove('hidden');if(cur.p&&DOC.length)$('pgrow').classList.remove('hidden');$('qcat').textContent=cur.c;phase=0.5}
-function judgeFlash(ok){if(phase!==0.5)return;record(cur,ok);if(!ok)miss.push(cur);next()}
+function judgeFlash(ok){if(phase!==0.5)return;record(cur,ok);curOk=ok;if(!ok)miss.push(cur);next()}
 $('show').onclick=reveal;$('ok').onclick=()=>judgeFlash(true);$('ng').onclick=()=>judgeFlash(false);
 /* 4択 */
 function pick(b){if(phase)return;const ok=norm(b.dataset.a)===norm(cur.a);
@@ -277,7 +365,7 @@ function send(pass){if(phase)return;const v=$('inp').value;const ok=!pass&&isRig
   $('wv').textContent=ok?'○ 正解':(pass?'— わからない':'× ちがう（入力：'+v+'）');$('wv').className='verdict '+(ok?'ok':'ng');
   $('wa').textContent=cur.a;after(ok);if(!ok&&!pass&&v.trim())$('fix').classList.remove('hidden')}
 $('wsend').onclick=()=>send(false);$('wpass').onclick=()=>send(true);
-$('fix').onclick=()=>{unrecord(cur);miss=miss.filter(x=>x!==cur);$('wv').textContent='○ 正解（表記ゆれ）';$('wv').className='verdict ok';$('fix').classList.add('hidden');$('qst').textContent=stTxt(cur)};
+$('fix').onclick=()=>{unrecord(cur);curOk=true;miss=miss.filter(x=>x!==cur);$('wv').textContent='○ 正解（表記ゆれ）';$('wv').className='verdict ok';$('fix').classList.add('hidden');$('qst').textContent=stTxt(cur)};
 $('next').onclick=next;
 function finish(){
   $('play').classList.add('hidden');$('res').classList.remove('hidden');
@@ -336,8 +424,8 @@ document.addEventListener('keydown',e=>{
   if(phase===1&&e.key==='Enter'){e.preventDefault();next();return}
   if(m==='flash'){
     if(phase===0&&(e.code==='Space'||e.key==='Enter')){e.preventDefault();reveal()}
-    else if(phase===0.5&&(e.key==='j'||e.key==='J'))judgeFlash(true);
-    else if(phase===0.5&&(e.key==='f'||e.key==='F'))judgeFlash(false);
+    else if(phase===0.5&&(e.key==='f'||e.key==='F'))judgeFlash(true);
+    else if(phase===0.5&&(e.key==='j'||e.key==='J'))judgeFlash(false);
   }else if(m==='mc'&&phase===0&&/^[1-4]$/.test(e.key)){const b=$('opts').querySelectorAll('.opt')[+e.key-1];if(b)pick(b)}
   else if(m==='write'&&phase===0&&e.key==='Enter'&&!e.isComposing){e.preventDefault();send(false)}
 });
@@ -356,6 +444,11 @@ $('docClose').onclick=closeDoc;$('docSel').onchange=e=>openDoc(+e.target.value);
 $('pglink').onclick=()=>openDoc(cur.p);
 document.addEventListener('click',e=>{const a=e.target.closest('[data-pg]');if(a){e.preventDefault();openDoc(+a.dataset.pg)}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('doc').classList.contains('hidden'))closeDoc()},true);
+REV.setup({play:'play',backIn:['#quitrow'],resIn:['#resrow'],strip:['#quitrow','#nextrow','#pgrow'],
+  ready:()=>!$('play').classList.contains('hidden')||!$('res').classList.contains('hidden'),
+  backLabel:()=>$('res').classList.contains('hidden')?'解いている問題に戻る':'結果に戻る',
+  flip:(q,ok)=>{const s=S[key(q)];if(s){if(ok){if(s.ng>0)s.ng--;s.ok++}else{if(s.ok>0)s.ok--;s.ng++}st.set(S)}miss=miss.filter(x=>x!==q);if(!ok)miss.push(q);if(q===cur)$('qst').textContent=stTxt(q)},
+  onClose:()=>{if(!$('res').classList.contains('hidden'))finish()}});
 drawCats();
 </script>
 </body>

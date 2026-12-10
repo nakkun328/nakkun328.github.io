@@ -78,7 +78,7 @@ select{font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);b
 <!-- quiz -->
 <div id="quiz" class="hidden">
   <div class="bar"><div id="prog"></div></div>
-  <div class="card">
+  <div class="card" id="pcard">
     <div class="meta"><span id="qcat"></span><span id="qnum"></span></div>
     <div class="q" id="qtext"></div>
     <div id="opts"></div>
@@ -109,6 +109,94 @@ select{font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);b
 </div>
 
 <script>
+/* ---- 前の問題を見直す（共通部品） ----
+ REV.setup({play, res, flip(data, ok), onClose, strip})
+ REV.reset()                 出題を始めるとき
+ REV.push(cardEl, ok, data)  次の問題へ進む直前（答えが出ている状態の画面を写す）
+*/
+const REV = (() => {
+  let H = [], i = -1, cfg = {}, panel, saved = [];
+  const css = `.rev-p{margin-bottom:14px}.rev-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:14px}
+.rev-h b{font-size:15px}.rev-v{font-weight:700;padding:2px 10px;border-radius:8px}.rev-v.ok{color:#1f8a4c;background:#e6f4ec}.rev-v.ng{color:#c0392b;background:#fbeaea}
+.rev-body{border:1px dashed #b9b6ad;border-radius:12px;padding:10px;margin-bottom:10px}.rev-body *{pointer-events:none}.rev-body audio{pointer-events:auto}
+.rev-row{display:flex;gap:8px;flex-wrap:wrap}.rev-row button{flex:1 1 auto}.rev-hint{font-size:12px;opacity:.7;margin-top:6px}
+.rev-nav{margin-left:6px}`;
+  const $c = (t, a = {}, h = '') => { const e = document.createElement(t); Object.assign(e, a); if (h) e.innerHTML = h; return e };
+  function setup(c) {
+    cfg = c;
+    document.head.appendChild($c('style', {}, css));
+    panel = $c('div', { className: 'card rev-p', hidden: true });
+    panel.innerHTML = `<div class="rev-h"><b>見直し</b><span class="rev-pos"></span><span class="rev-v"></span><span class="rev-ch"></span></div>
+<div class="rev-body"></div>
+<div class="rev-row"><button class="rev-prev">← 前の問題</button><button class="rev-next">次の問題 →</button></div>
+<div class="rev-row" style="margin-top:8px"><button class="rev-flip">○×を入れ替える</button><button class="rev-close">見直しをやめる</button></div>
+<div class="rev-hint">キーボード：← 前　→ 次　Esc やめる</div>`;
+    const play = document.getElementById(c.play);
+    play.parentNode.insertBefore(panel, play);
+    panel.querySelector('.rev-prev').onclick = () => go(-1);
+    panel.querySelector('.rev-next').onclick = () => go(1);
+    panel.querySelector('.rev-flip').onclick = flip;
+    panel.querySelector('.rev-close').onclick = () => close();
+    const add = (list, label, at) => (list || []).forEach(x => { const [sel, cls] = [].concat(x); const p = document.querySelector(sel); if (!p) return;
+      const b = $c('button', { className: (cls || '') + ' rev-nav rev-back', textContent: label }); b.onclick = () => open(at()); p.appendChild(b) });
+    add(c.backIn, '← 前の問題', () => H.length - 1);
+    add(c.resIn, '1問ずつ見直す', () => 0);
+    upd();
+    window.addEventListener('keydown', key, true);
+  }
+  function upd() { document.querySelectorAll('.rev-back').forEach(b => b.disabled = !H.length) }
+  function reset() { H = []; if (!panel.hidden) close(true); upd() }
+  function push(el, ok, data) {
+    const n = el.cloneNode(true);
+    const src = el.querySelectorAll('input,textarea'), dst = n.querySelectorAll('input,textarea');
+    src.forEach((s, j) => { const d = dst[j]; if (s.tagName === 'TEXTAREA') d.textContent = s.value; else if (s.type === 'checkbox' || s.type === 'radio') { if (s.checked) d.setAttribute('checked', '') } else d.setAttribute('value', s.value) });
+    n.querySelectorAll((cfg.strip || []).concat('.rev-nav').join(',')).forEach(x => x.remove());
+    n.removeAttribute('id'); n.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+    n.querySelectorAll('[autofocus]').forEach(x => x.removeAttribute('autofocus'));
+    const w = $c('div'); w.appendChild(n);
+    H.push({ node: w, ok, orig: ok, data }); upd();
+  }
+  function open(n) {
+    if (!H.length) return;
+    if (panel.hidden) {
+      saved = [...panel.parentNode.children].filter(x => x !== panel && x.tagName !== 'SCRIPT' && getComputedStyle(x).display !== 'none').map(x => [x, x.style.display]);
+      saved.forEach(([x]) => x.style.display = 'none');
+      panel.hidden = false;
+    }
+    i = Math.max(0, Math.min(n, H.length - 1)); render(); window.scrollTo(0, 0);
+  }
+  function render() {
+    const h = H[i];
+    panel.querySelector('.rev-pos').textContent = `${i + 1}問目（解いた ${H.length}問のうち）`;
+    const v = panel.querySelector('.rev-v'); v.className = 'rev-v ' + (h.ok ? 'ok' : 'ng'); v.textContent = h.ok ? '記録：○' : '記録：×';
+    panel.querySelector('.rev-ch').textContent = h.ok !== h.orig ? '（入れ替えた）' : '';
+    panel.querySelector('.rev-body').replaceChildren(h.node);
+    panel.querySelector('.rev-prev').disabled = i === 0;
+    panel.querySelector('.rev-next').textContent = i === H.length - 1 ? (cfg.backLabel ? cfg.backLabel() : '元の画面に戻る') + ' →' : '次の問題 →';
+  }
+  function go(d) { if (i + d >= H.length) return close(); if (i + d < 0) return; i += d; render() }
+  function flip() { const h = H[i]; h.ok = !h.ok; cfg.flip && cfg.flip(h.data, h.ok); render() }
+  function close(quiet) {
+    panel.hidden = true; saved.forEach(([x, d]) => x.style.display = d); saved = [];
+    if (!quiet && cfg.onClose) cfg.onClose();
+  }
+  function key(e) {
+    if (!panel || e.isComposing) return;
+    if (!panel.hidden) {
+      if (e.key === 'ArrowLeft') go(-1);
+      else if (e.key === 'ArrowRight' || e.key === 'Enter') go(1);
+      else if (e.key === 'Escape') close();
+      else return e.stopPropagation();
+      e.preventDefault(); e.stopPropagation(); return;
+    }
+    if (e.key !== 'ArrowLeft' || !H.length) return;
+    const t = document.activeElement; if (t && (t.tagName === 'INPUT' && !['radio', 'checkbox'].includes(t.type) || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+    if (cfg.ready && !cfg.ready()) return;
+    e.preventDefault(); e.stopPropagation(); open(H.length - 1);
+  }
+  return { setup, reset, push, open, close, get open_() { return !panel.hidden } };
+})();
+
 // 各問題: choices[0] が正解（出題時にシャッフル）
 const Q = [
 // ===== 消費生活1 契約 =====
@@ -348,7 +436,7 @@ const CATS = [...new Set(Q.map(q=>q[0]))];
 const LS='kateika_wrong_v1';
 const store={get(){try{return localStorage.getItem(LS)}catch(e){return null}},set(v){try{localStorage.setItem(LS,v)}catch(e){}}};
 let wrongSet = new Set(JSON.parse(store.get()||'[]'));
-let deck=[], idx=0, correct=0, answered=false, sessionWrong=[], catStat={};
+let deck=[], idx=0, correct=0, answered=false, sessionWrong=[], catStat={}, lastOk=false, pushed=-1;
 
 function saveWrong(){store.set(JSON.stringify([...wrongSet]));document.getElementById('wc').textContent=wrongSet.size;document.getElementById('wrongBtn').disabled=!wrongSet.size}
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -367,7 +455,7 @@ function begin(wrongOnly){
   const n=wrongOnly?9999:+document.getElementById('num').value;
   startDeck(shuffle(pool).slice(0,n));
 }
-function startDeck(ids){deck=ids;idx=0;correct=0;sessionWrong=[];catStat={};show('quiz');render()}
+function startDeck(ids){deck=ids;idx=0;correct=0;sessionWrong=[];catStat={};pushed=-1;REV.reset();show('quiz');render()}
 
 function render(){
   answered=false;
@@ -386,7 +474,7 @@ function render(){
 }
 function answer(btn){
   if(answered)return;answered=true;
-  const id=deck[idx],[cat,q,ch,exp]=Q[id],ok=btn.dataset.oi==='0';
+  const id=deck[idx],[cat,q,ch,exp]=Q[id],ok=btn.dataset.oi==='0';lastOk=ok;
   catStat[cat]=catStat[cat]||[0,0];catStat[cat][1]++;
   document.querySelectorAll('.opt').forEach(b=>{b.disabled=true;if(b.dataset.oi==='0')b.classList.add('ok')});
   if(ok){correct++;catStat[cat][0]++;wrongSet.delete(id)}
@@ -396,8 +484,10 @@ function answer(btn){
   const nx=document.getElementById('next');nx.classList.remove('hidden');nx.textContent=idx+1<deck.length?'次へ':'結果を見る';nx.focus();
   document.getElementById('qnum').textContent=`${idx+1} / ${deck.length}　正解 ${correct}`;
 }
-function next(){if(!answered)return;idx++;if(idx>=deck.length)finish();else render()}
+function pushRev(){if(answered&&idx<deck.length&&pushed!==idx){REV.push(document.getElementById('pcard'),lastOk,{id:deck[idx],cat:Q[deck[idx]][0]});pushed=idx}}
+function next(){if(!answered)return;pushRev();idx++;if(idx>=deck.length)finish();else render()}
 function finish(){
+  pushRev();
   const done=idx+(answered&&idx<deck.length?1:0);const total=Math.min(done,deck.length);
   document.getElementById('score').textContent=`${correct} / ${total}`+(total?`（${Math.round(correct/total*100)}%）`:'');
   document.getElementById('bycat').innerHTML=Object.entries(catStat).map(([c,[a,b]])=>`${c}：${a}/${b}`).join('　');
@@ -411,6 +501,12 @@ function retryWrongNow(){startDeck(shuffle(sessionWrong))}
 function clearWrong(){if(confirm('間違えた問題の記録を消す？')){wrongSet.clear();saveWrong()}}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
+REV.setup({play:'quiz',backIn:['#pcard .row'],resIn:['#result .card .row'],strip:['.row'],
+  ready:()=>!document.getElementById('quiz').classList.contains('hidden')||!document.getElementById('result').classList.contains('hidden'),
+  backLabel:()=>document.getElementById('result').classList.contains('hidden')?'解いている問題に戻る':'結果に戻る',
+  flip:(d,ok)=>{correct+=ok?1:-1;if(catStat[d.cat])catStat[d.cat][0]+=ok?1:-1;ok?wrongSet.delete(d.id):wrongSet.add(d.id);store.set(JSON.stringify([...wrongSet]));
+    sessionWrong=sessionWrong.filter(x=>x!==d.id);if(!ok)sessionWrong.push(d.id)},
+  onClose:()=>{if(!document.getElementById('result').classList.contains('hidden'))finish()}});
 document.addEventListener('keydown',e=>{
   if(document.getElementById('quiz').classList.contains('hidden'))return;
   if(/^[1-4]$/.test(e.key)&&!answered){const b=document.querySelectorAll('.opt')[+e.key-1];if(b)answer(b)}
