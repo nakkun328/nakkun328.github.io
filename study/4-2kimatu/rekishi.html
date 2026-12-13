@@ -85,6 +85,7 @@ kbd{border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
 .doc-body figure.hl img{box-shadow:0 0 0 3px var(--acc)}
 a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;white-space:nowrap}
 .rs-item.done-ng .rs-q::before{content:"× ";color:var(--ng);font-weight:700}
+#veil{display:block;width:100%;min-height:150px;border:2px dashed var(--line);border-radius:10px;background:transparent;font-size:16px;color:inherit;cursor:pointer;padding:16px;line-height:1.7}#veil b{font-size:26px}#veil span{font-size:12px;opacity:.65}
 </style>
 </head>
 <body>
@@ -113,6 +114,7 @@ a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;wh
     <label class="r"><input type="radio" name="ord" value="rand">ランダム</label>
     <label class="r"><input type="radio" name="ord" value="seq">プリント順</label>
     <div class="row">問題数 <select id="num"><option>10</option><option selected>20</option><option>30</option><option value="999">全部</option></select><span class="hint">（赤シートは選んだ範囲を全部表示）</span></div>
+    <div class="row">4択の選択肢を最初 <select id="hidesec"><option value="0">隠さない</option><option value="1">1秒</option><option value="2">2秒</option><option value="3">3秒</option><option value="5">5秒</option><option value="7">7秒</option><option value="10">10秒</option><option value="15">15秒</option></select> 隠す<span class="hint">（その間に答えを思い出す。タップかスペースで今すぐ出す）</span></div>
     <div class="row"><button class="primary" id="start">スタート</button><span class="hint" id="cnt"></span></div>
   </div>
   <div class="card">
@@ -133,7 +135,7 @@ a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;wh
       <div class="row hidden" id="b2"><button class="okb" id="ok">○ 言えた <kbd>F</kbd></button><button class="ngb" id="ng">× 言えなかった <kbd>J</kbd></button></div>
     </div>
     <!-- 4択 -->
-    <div id="mc" class="hidden"><div id="opts"></div></div>
+    <div id="mc" class="hidden"><button id="veil" class="hidden" type="button"></button><div id="opts"></div></div>
     <!-- 記述 -->
     <div id="write" class="hidden">
       <input class="txt" id="inp" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="答えを入力して Enter">
@@ -331,6 +333,16 @@ $('start').onclick=()=>{
   if(mode()==='sheet'){openSheet(pool());return}
   start(p.slice(0,+$('num').value));
 };
+let VEIL=0,VT=null;
+try{const HS=localStorage.getItem('quiz_hidesec_v1');if(HS!==null)document.getElementById('hidesec').value=HS}catch(e){}
+document.getElementById('hidesec').onchange=e=>{try{localStorage.setItem('quiz_hidesec_v1',e.target.value)}catch(_){}};
+function veilEnd(){clearInterval(VT);VT=null;VEIL=0;$('veil').classList.add('hidden');$('opts').classList.remove('hidden')}
+function veilStart(){veilEnd();let n=+$('hidesec').value;if(!n)return;VEIL=n;
+  const draw=()=>{$('veil').innerHTML='選択肢はあと <b>'+VEIL+'</b> 秒で出る<br><span>答えを頭で思い出して（タップ／スペースで今すぐ）</span>'};
+  draw();$('veil').classList.remove('hidden');$('opts').classList.add('hidden');
+  VT=setInterval(()=>{VEIL--;if(VEIL<=0)veilEnd();else draw()},1000)}
+$('veil').onclick=()=>veilEnd();
+document.addEventListener('keydown',e=>{if(VEIL&&!$('play').classList.contains('hidden')&&(e.key===' '||e.key==='Enter')){e.preventDefault();e.stopImmediatePropagation();veilEnd()}},true);
 function show(){
   const q=cur=L[k];phase=0;lastWrong=false;
   $('pb').style.width=(k/L.length*100)+'%';
@@ -341,7 +353,7 @@ function show(){
   $('flash').classList.toggle('hidden',m!=='flash');$('mc').classList.toggle('hidden',m!=='mc');$('write').classList.toggle('hidden',m!=='write');
   if(m==='flash'){$('qa').textContent=q.a;$('back').classList.add('hidden');$('b1').classList.remove('hidden');$('b2').classList.add('hidden')}
   if(m==='mc'){$('opts').innerHTML=choices(q).map((c,i)=>`<button class="opt" data-a="${esc(c)}"><span class="k">${i+1}</span>${esc(c)}</button>`).join('');
-    $('opts').querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(b))}
+    $('opts').querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(b));veilStart()}else veilEnd()
   if(m==='write'){$('inp').value='';$('inp').disabled=false;$('w1').classList.remove('hidden');$('wres').classList.add('hidden');setTimeout(()=>$('inp').focus(),0)}
 }
 function after(ok){
@@ -356,7 +368,7 @@ function reveal(){if(phase)return;$('back').classList.remove('hidden');$('b1').c
 function judgeFlash(ok){if(phase!==0.5)return;record(cur,ok);curOk=ok;if(!ok)miss.push(cur);next()}
 $('show').onclick=reveal;$('ok').onclick=()=>judgeFlash(true);$('ng').onclick=()=>judgeFlash(false);
 /* 4択 */
-function pick(b){if(phase)return;const ok=norm(b.dataset.a)===norm(cur.a);
+function pick(b){if(phase||VEIL)return;const ok=norm(b.dataset.a)===norm(cur.a);
   $('opts').querySelectorAll('.opt').forEach(x=>{if(norm(x.dataset.a)===norm(cur.a))x.classList.add('ok');x.disabled=true});
   if(!ok)b.classList.add('ng');after(ok)}
 /* 記述 */
