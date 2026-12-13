@@ -86,6 +86,11 @@ kbd{border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
 a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;white-space:nowrap}
 .rs-item.done-ng .rs-q::before{content:"× ";color:var(--ng);font-weight:700}
 #veil{display:block;width:100%;min-height:150px;border:2px dashed var(--line);border-radius:10px;background:transparent;font-size:16px;color:inherit;cursor:pointer;padding:16px;line-height:1.7}#veil b{font-size:26px}#veil span{font-size:12px;opacity:.65}
+.jl{max-height:55vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px;margin-top:8px;-webkit-overflow-scrolling:touch}
+.jl .jc{position:sticky;top:0;background:var(--acc);color:#fff;font-size:12px;padding:4px 10px;font-weight:bold}
+.jl button.ji{display:flex;gap:8px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px;background:transparent;color:inherit;font-size:14px;line-height:1.4;margin:0}
+.jl button.ji b{flex:0 0 auto;min-width:2.6em;color:var(--acc)}
+.jl button.ji.last{background:rgba(255,200,0,.18)}
 </style>
 </head>
 <body>
@@ -116,6 +121,13 @@ a.pg{font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;wh
     <div class="row">問題数 <select id="num"><option>10</option><option selected>20</option><option>30</option><option value="999">全部</option></select><span class="hint">（赤シートは選んだ範囲を全部表示）</span></div>
     <div class="row">4択の選択肢を最初 <select id="hidesec"><option value="0">隠さない</option><option value="1">1秒</option><option value="2">2秒</option><option value="3">3秒</option><option value="5">5秒</option><option value="7">7秒</option><option value="10">10秒</option><option value="15">15秒</option></select> 隠す<span class="hint">（その間に答えを思い出す。タップかスペースで今すぐ出す）</span></div>
     <div class="row"><button class="primary" id="start">スタート</button><span class="hint" id="cnt"></span></div>
+  </div>
+  <div class="card">
+    <h2>番号を選んで順番に解く</h2>
+    <div class="hint">タップした問題から、プリント順に最後まで続けて出します（モードは上で選んだもの。赤シートのときは一問一答になります）。</div>
+    <div class="row" id="jlast"></div>
+    <div class="row"><input id="jq" type="search" placeholder="問題文・番号で探す" style="flex:1;min-width:0;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px"></div>
+    <div class="jl" id="jl"></div>
   </div>
   <div class="card">
     <details><summary>苦手リスト（正答率が低い順・上位30）</summary><ol class="wl" id="weak" style="margin-top:10px"></ol></details>
@@ -325,8 +337,8 @@ function choices(q){
   return shuffle(out);
 }
 
-let L=[],k=0,miss=[],phase=0,cur=null,lastWrong=false,curOk=false;
-function start(list){L=list;k=0;miss=[];REV.reset();if(!L.length){alert('範囲を選んで');return}
+let FROM=false,L=[],k=0,miss=[],phase=0,cur=null,lastWrong=false,curOk=false;
+function start(list,from){FROM=!!from;L=list;k=0;miss=[];REV.reset();if(!L.length){alert('範囲を選んで');return}
   ['setup','res','sheet'].forEach(id=>$(id).classList.add('hidden'));$('play').classList.remove('hidden');show()}
 $('start').onclick=()=>{
   const p=ordered(pool());
@@ -346,7 +358,7 @@ document.addEventListener('keydown',e=>{if(VEIL&&!$('play').classList.contains('
 function show(){
   const q=cur=L[k];phase=0;lastWrong=false;
   $('pb').style.width=(k/L.length*100)+'%';
-  $('pos').textContent=`${k+1} / ${L.length}`;const leak=norm(q.a).includes(norm(q.c))||norm(q.c).includes(norm(q.a));$('qcat').textContent=leak?'（単元名は答えのあと）':q.c;$('qst').textContent=stTxt(q);
+  $('pos').textContent=`${k+1} / ${L.length}・No.${q.id+1}`;if(FROM){try{localStorage.setItem(LS+'_from',q.id)}catch(e){}}const leak=norm(q.a).includes(norm(q.c))||norm(q.c).includes(norm(q.a));$('qcat').textContent=leak?'（単元名は答えのあと）':q.c;$('qst').textContent=stTxt(q);
   $('qt').textContent=q.q;$('qn').textContent=q.n||'';$('qn').classList.add('hidden');$('pgrow').classList.add('hidden');$('pglink').textContent=pgTxt(q);
   $('nextrow').classList.add('hidden');$('fix').classList.add('hidden');
   const m=mode();
@@ -461,6 +473,18 @@ REV.setup({play:'play',backIn:['#quitrow'],resIn:['#resrow'],strip:['#quitrow','
   backLabel:()=>$('res').classList.contains('hidden')?'解いている問題に戻る':'結果に戻る',
   flip:(q,ok)=>{const s=S[key(q)];if(s){if(ok){if(s.ng>0)s.ng--;s.ok++}else{if(s.ok>0)s.ok--;s.ng++}st.set(S)}miss=miss.filter(x=>x!==q);if(!ok)miss.push(q);if(q===cur)$('qst').textContent=stTxt(q)},
   onClose:()=>{if(!$('res').classList.contains('hidden'))finish()}});
+function jumpFrom(i){if(mode()==='sheet'){const r=document.querySelector('input[name=mode][value=flash]');if(r)r.checked=true}start(Q.slice(i),true)}
+function drawJump(){const f=norm($('jq').value||'');let h='',lc='';
+  Q.forEach((q,i)=>{if(f&&!norm(q.q).includes(f)&&String(i+1)!==$('jq').value.trim())return;
+    if(q.c!==lc){h+=`<div class="jc">${esc(q.c)}</div>`;lc=q.c}
+    h+=`<button class="ji" data-j="${i}"><b>No.${i+1}</b><span>${esc(q.q)}</span></button>`});
+  $('jl').innerHTML=h||'<div class="hint" style="padding:10px">見つからない</div>';
+  let last=null;try{last=localStorage.getItem(LS+'_from')}catch(e){}
+  if(last!==null&&Q[+last]){$('jlast').innerHTML=`<button class="primary" id="jcont">前回の続き No.${+last+1} から</button>`;$('jcont').onclick=()=>jumpFrom(+last);
+    const b=$('jl').querySelector(`[data-j="${last}"]`);if(b)b.classList.add('last')}else $('jlast').innerHTML='';}
+$('jl').onclick=e=>{const b=e.target.closest('[data-j]');if(b)jumpFrom(+b.dataset.j)};
+$('jq').oninput=drawJump;
+const _dc=drawCats;drawCats=function(){_dc();drawJump()};
 drawCats();
 </script>
 </body>
